@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { useColorMode, useThemeUI, Button, Box, Label, Input, Flex, Heading, Text, Slider } from 'theme-ui';
 
 interface ThemeCustomizerProps {
   onClose?: () => void;
@@ -38,16 +39,14 @@ const hexToHSL = (hex: string): string => {
 };
 
 const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
-  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
+  const [colorMode, setColorMode] = useColorMode();
+  const { theme, setTheme } = useThemeUI();
   const [primaryColor, setPrimaryColor] = useState('#738cff');
   const [borderRadius, setBorderRadius] = useState<number>(0.65);
   const [themeVariant, setThemeVariant] = useState<'vibrant' | 'professional' | 'tint'>('vibrant');
 
   // Load saved settings on mount
   useEffect(() => {
-    const currentMode = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-    setThemeMode(currentMode);
-
     const savedPrimary = localStorage.getItem('primaryColor');
     const savedRadius = localStorage.getItem('borderRadius');
     const savedVariant = localStorage.getItem('themeVariant') as 'vibrant' | 'professional' | 'tint' | null;
@@ -64,13 +63,10 @@ const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
     radius: number,
     variant: 'vibrant' | 'professional' | 'tint'
   ) => {
-    if (mode === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-
-    // Convert hex primary color to HSL (for example: "hsl(205 77% 65%)")
+    // Set color mode
+    setColorMode(mode);
+    
+    // Update CSS variables
     const primaryHSL = hexToHSL(primary);
     document.documentElement.style.setProperty('--primary', `hsl(${primaryHSL})`);
     document.documentElement.style.setProperty('--radius', `${radius}rem`);
@@ -92,7 +88,7 @@ const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
   };
 
   const handleApplyTheme = () => {
-    applyTheme(themeMode, primaryColor, borderRadius, themeVariant);
+    applyTheme(colorMode as 'light' | 'dark', primaryColor, borderRadius, themeVariant);
     alert('Theme applied successfully!');
     if (onClose) onClose();
   };
@@ -104,7 +100,7 @@ const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
     localStorage.removeItem('themeVariant');
 
     // Reset state to defaults
-    setThemeMode('light');
+    setColorMode('light');
     setPrimaryColor('#738cff');
     setBorderRadius(0.65);
     setThemeVariant('vibrant');
@@ -115,34 +111,44 @@ const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
   };
 
   return (
-    <div className="bg-card rounded-radius shadow-md p-6 mb-6 border border-border">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-xl font-semibold">Customize Your Theme</h2>
+    <Box 
+      variant="cards.primary" 
+      sx={{ 
+        mb: 4,
+        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+      }}
+    >
+      <Flex sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+        <Heading as="h2" sx={{ fontSize: 3 }}>Customize Your Theme</Heading>
         {onClose && (
-          <button 
-            className="text-muted-foreground hover:text-foreground"
+          <Button 
+            variant="text"
+            sx={{ color: 'muted', '&:hover': { color: 'text' } }}
             onClick={onClose}
           >
             <i className="fas fa-times"></i>
             <span className="sr-only">Close</span>
-          </button>
+          </Button>
         )}
-      </div>
+      </Flex>
       
-      <div className="space-y-6">
+      <Box sx={{ mt: 4, mb: 4 }}>
         {/* Appearance Toggle */}
-        <div className="form-group">
-          <label className="block text-sm font-medium mb-2">Appearance:</label>
-          <div className="flex space-x-2">
-            <button
-              onClick={() => setThemeMode('light')}
-              className={`px-3 py-2 rounded-md flex items-center justify-center ${
-                themeMode === 'light' 
-                  ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted text-muted-foreground'
-              }`}
+        <Box sx={{ mb: 4 }}>
+          <Label sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>Appearance:</Label>
+          <Flex sx={{ gap: 2 }}>
+            <Button
+              onClick={() => setColorMode('light')}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                px: 3, 
+                py: 2,
+                bg: colorMode === 'light' ? 'primary' : 'muted',
+                color: colorMode === 'light' ? 'white' : 'text',
+              }}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}>
                 <circle cx="12" cy="12" r="4"></circle>
                 <path d="M12 2v2"></path>
                 <path d="M12 20v2"></path>
@@ -154,164 +160,241 @@ const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
                 <path d="M19.07 4.93l-1.41 1.41"></path>
               </svg>
               Light
-            </button>
-            <button
-              onClick={() => setThemeMode('dark')}
-              className={`px-3 py-2 rounded-md flex items-center justify-center ${
-                themeMode === 'dark' 
-                  ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted text-muted-foreground'
-              }`}
+            </Button>
+            <Button
+              onClick={() => setColorMode('dark')}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                px: 3, 
+                py: 2,
+                bg: colorMode === 'dark' ? 'primary' : 'muted',
+                color: colorMode === 'dark' ? 'white' : 'text',
+              }}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}>
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
               </svg>
               Dark
-            </button>
-          </div>
-        </div>
+            </Button>
+          </Flex>
+        </Box>
         
         {/* Style Variant */}
-        <div className="form-group">
-          <label className="block text-sm font-medium mb-2">Style:</label>
-          <div className="flex space-x-2">
-            <button
+        <Box sx={{ mb: 4 }}>
+          <Label sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>Style:</Label>
+          <Flex sx={{ gap: 2 }}>
+            <Button
               onClick={() => setThemeVariant('vibrant')}
-              className={`px-3 py-2 rounded-md ${
-                themeVariant === 'vibrant' 
-                  ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted text-muted-foreground'
-              }`}
+              sx={{
+                px: 3, 
+                py: 2,
+                bg: themeVariant === 'vibrant' ? 'primary' : 'muted',
+                color: themeVariant === 'vibrant' ? 'white' : 'text',
+              }}
             >
               Vibrant
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => setThemeVariant('professional')}
-              className={`px-3 py-2 rounded-md ${
-                themeVariant === 'professional' 
-                  ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted text-muted-foreground'
-              }`}
+              sx={{
+                px: 3, 
+                py: 2,
+                bg: themeVariant === 'professional' ? 'primary' : 'muted',
+                color: themeVariant === 'professional' ? 'white' : 'text',
+              }}
             >
               Professional
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => setThemeVariant('tint')}
-              className={`px-3 py-2 rounded-md ${
-                themeVariant === 'tint' 
-                  ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted text-muted-foreground'
-              }`}
+              sx={{
+                px: 3, 
+                py: 2,
+                bg: themeVariant === 'tint' ? 'primary' : 'muted',
+                color: themeVariant === 'tint' ? 'white' : 'text',
+              }}
             >
               Tint
-            </button>
-          </div>
-        </div>
+            </Button>
+          </Flex>
+        </Box>
         
         {/* Primary Color Picker */}
-        <div className="form-group">
-          <label htmlFor="primaryColor" className="block text-sm font-medium mb-2">Primary Color:</label>
-          <div className="flex items-center">
-            <input 
+        <Box sx={{ mb: 4 }}>
+          <Label htmlFor="primaryColor" sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>
+            Primary Color:
+          </Label>
+          <Flex sx={{ alignItems: 'center' }}>
+            <Input 
               type="color" 
               id="primaryColor" 
               value={primaryColor}
               onChange={(e) => setPrimaryColor(e.target.value)}
-              className="w-12 h-10 rounded-md cursor-pointer border border-border"
+              sx={{ 
+                width: '48px', 
+                height: '40px', 
+                p: 0,
+                cursor: 'pointer', 
+                border: '1px solid',
+                borderColor: 'border',
+              }}
             />
-            <span className="ml-3 text-sm text-muted-foreground">{primaryColor}</span>
-          </div>
-          <div className="mt-2 flex space-x-2">
-            <button 
+            <Text sx={{ ml: 2, fontSize: 1, color: 'muted' }}>{primaryColor}</Text>
+          </Flex>
+          <Flex sx={{ mt: 2, gap: 2 }}>
+            <Box 
+              as="button"
               onClick={() => setPrimaryColor('#738cff')} 
-              className="w-6 h-6 rounded-full bg-[#738cff] border border-gray-300"
+              sx={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                bg: '#738cff',
+                border: '1px solid',
+                borderColor: 'gray.300',
+                cursor: 'pointer',
+              }}
               title="Blue"
-            ></button>
-            <button 
+            />
+            <Box 
+              as="button"
               onClick={() => setPrimaryColor('#ff5757')} 
-              className="w-6 h-6 rounded-full bg-[#ff5757] border border-gray-300"
+              sx={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                bg: '#ff5757',
+                border: '1px solid',
+                borderColor: 'gray.300',
+                cursor: 'pointer',
+              }}
               title="Red"
-            ></button>
-            <button 
+            />
+            <Box 
+              as="button"
               onClick={() => setPrimaryColor('#00c853')} 
-              className="w-6 h-6 rounded-full bg-[#00c853] border border-gray-300"
+              sx={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                bg: '#00c853',
+                border: '1px solid',
+                borderColor: 'gray.300',
+                cursor: 'pointer',
+              }}
               title="Green"
-            ></button>
-            <button 
+            />
+            <Box 
+              as="button"
               onClick={() => setPrimaryColor('#ffab40')} 
-              className="w-6 h-6 rounded-full bg-[#ffab40] border border-gray-300"
+              sx={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                bg: '#ffab40',
+                border: '1px solid',
+                borderColor: 'gray.300',
+                cursor: 'pointer',
+              }}
               title="Orange"
-            ></button>
-            <button 
+            />
+            <Box 
+              as="button"
               onClick={() => setPrimaryColor('#9c27b0')} 
-              className="w-6 h-6 rounded-full bg-[#9c27b0] border border-gray-300"
+              sx={{
+                width: '24px',
+                height: '24px',
+                borderRadius: '50%',
+                bg: '#9c27b0',
+                border: '1px solid',
+                borderColor: 'gray.300',
+                cursor: 'pointer',
+              }}
               title="Purple"
-            ></button>
-          </div>
-        </div>
+            />
+          </Flex>
+        </Box>
         
         {/* Border Radius Slider */}
-        <div className="form-group">
-          <label htmlFor="borderRadius" className="block text-sm font-medium mb-2">
+        <Box sx={{ mb: 4 }}>
+          <Label htmlFor="borderRadius" sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>
             Border Radius: {borderRadius.toFixed(2)}rem
-          </label>
-          <input 
-            type="range" 
-            id="borderRadius" 
-            min="0" 
-            max="2" 
-            step="0.05" 
+          </Label>
+          <Slider
+            id="borderRadius"
+            min={0}
+            max={2}
+            step={0.05}
             value={borderRadius}
             onChange={(e) => setBorderRadius(parseFloat(e.target.value))}
-            className="w-full h-2 bg-muted rounded-full appearance-none cursor-pointer"
+            sx={{ width: '100%' }}
           />
-          <div className="flex justify-between text-xs text-muted-foreground mt-1">
-            <span>Square</span>
-            <span>Rounded</span>
-            <span>Pill</span>
-          </div>
-        </div>
+          <Flex sx={{ justifyContent: 'space-between', fontSize: 0, color: 'muted', mt: 1 }}>
+            <Text>Square</Text>
+            <Text>Rounded</Text>
+            <Text>Pill</Text>
+          </Flex>
+        </Box>
         
         {/* Preview Card */}
-        <div className="p-4 border border-border rounded-md bg-background">
-          <h4 className="text-sm font-medium mb-2">Preview:</h4>
-          <div className="flex space-x-3">
-            <div 
-              className="p-3 rounded-md" 
-              style={{
-                backgroundColor: primaryColor,
+        <Box sx={{ p: 3, border: '1px solid', borderColor: 'border', borderRadius: 'default', bg: 'background', mb: 4 }}>
+          <Text sx={{ fontSize: 1, fontWeight: 'medium', mb: 2 }}>Preview:</Text>
+          <Flex sx={{ gap: 3 }}>
+            <Box 
+              sx={{
+                p: 3,
+                bg: primaryColor,
                 color: '#ffffff',
-                borderRadius: `${borderRadius}rem`
+                borderRadius: `${borderRadius}rem`,
               }}
             >
               Primary Button
-            </div>
-            <div 
-              className="p-3 bg-muted text-foreground rounded-md"
-              style={{ borderRadius: `${borderRadius}rem` }}
+            </Box>
+            <Box 
+              sx={{
+                p: 3,
+                bg: 'muted',
+                color: 'text',
+                borderRadius: `${borderRadius}rem`,
+              }}
             >
               Secondary
-            </div>
-          </div>
-        </div>
+            </Box>
+          </Flex>
+        </Box>
         
         {/* Action Buttons */}
-        <div className="flex space-x-3 mt-6">
-          <button 
+        <Flex sx={{ gap: 3, mt: 4 }}>
+          <Button 
             onClick={handleApplyTheme}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition"
+            sx={{
+              px: 3,
+              py: 2,
+              bg: 'primary',
+              color: 'white',
+              '&:hover': { bg: 'primaryHover' },
+              transition: 'background-color 0.2s',
+            }}
           >
             Apply Theme
-          </button>
-          <button 
+          </Button>
+          <Button 
             onClick={handleResetTheme}
-            className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/90 transition"
+            sx={{
+              px: 3,
+              py: 2,
+              bg: 'secondary',
+              color: 'white',
+              '&:hover': { bg: 'secondaryHover' },
+              transition: 'background-color 0.2s',
+            }}
           >
             Reset Theme
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </Flex>
+      </Box>
+    </Box>
   );
 };
 
