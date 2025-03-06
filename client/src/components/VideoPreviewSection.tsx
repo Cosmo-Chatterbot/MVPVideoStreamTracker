@@ -1,20 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+
+import { VideoClipSettings } from './VideoStitcher';
 
 interface VideoPreviewSectionProps {
   uploadedFiles: File[];
   onRemoveVideo: (index: number) => void;
   isProcessing: boolean;
   progress: number;
+  onClipSettingsChange?: (index: number, settings: VideoClipSettings) => void;
+}
+
+interface VideoClip {
+  startTime: number;
+  endTime: number;
+  duration: number;
+  mirrored: boolean;
 }
 
 export default function VideoPreviewSection({
   uploadedFiles,
   onRemoveVideo,
   isProcessing,
-  progress
+  progress,
+  onClipSettingsChange
 }: VideoPreviewSectionProps) {
   // Create object URLs for the video files
   const [videoUrls, setVideoUrls] = useState<string[]>([]);
+  const [videoClips, setVideoClips] = useState<VideoClip[]>([]);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   
   // Format file size to human-readable format
   const formatFileSize = (bytes: number): string => {
@@ -27,17 +40,139 @@ export default function VideoPreviewSection({
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
   
+  // Format time in seconds to MM:SS format
+  const formatTime = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = Math.floor(seconds % 60);
+    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+  
   // Create object URLs for the video files
   useEffect(() => {
     // Create new URL objects for current files
     const urls = uploadedFiles.map(file => URL.createObjectURL(file));
     setVideoUrls(urls);
     
+    // Initialize video clips with default values
+    const newClips = uploadedFiles.map(() => ({
+      startTime: 0,
+      endTime: 0, // Will be updated when video metadata loads
+      duration: 0, // Will be updated when video metadata loads
+      mirrored: false
+    }));
+    setVideoClips(newClips);
+    
+    // Initialize videoRefs array
+    videoRefs.current = videoRefs.current.slice(0, uploadedFiles.length);
+    
     // Clean up function to revoke object URLs when component unmounts or files change
     return () => {
       urls.forEach(url => URL.revokeObjectURL(url));
     };
   }, [uploadedFiles]);
+  
+  // Handle video metadata loaded to get duration
+  const handleMetadataLoaded = (index: number) => {
+    const video = videoRefs.current[index];
+    if (video) {
+      const duration = video.duration;
+      setVideoClips(clips => {
+        const newClips = [...clips];
+        const newClip = {
+          ...newClips[index],
+          endTime: duration,
+          duration: duration
+        };
+        
+        newClips[index] = newClip;
+        
+        // Notify parent of changes once metadata is loaded
+        notifyClipSettingsChange(index, newClip);
+        
+        return newClips;
+      });
+    }
+  };
+  
+  // Notify parent component of clip settings changes
+  const notifyClipSettingsChange = (index: number, clip: VideoClip) => {
+    if (onClipSettingsChange) {
+      onClipSettingsChange(index, {
+        startTime: clip.startTime,
+        endTime: clip.endTime,
+        mirrored: clip.mirrored
+      });
+    }
+  };
+
+  // Handle clip start time change
+  const handleStartTimeChange = (index: number, value: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      const newClip = {
+        ...newClips[index],
+        startTime: value,
+        // Ensure start time doesn't exceed end time
+        endTime: Math.max(newClips[index].endTime, value + 0.1)
+      };
+      
+      newClips[index] = newClip;
+      
+      // Notify parent of changes
+      notifyClipSettingsChange(index, newClip);
+      
+      return newClips;
+    });
+    
+    // Update video's current time to reflect the start time
+    const video = videoRefs.current[index];
+    if (video) {
+      video.currentTime = value;
+    }
+  };
+  
+  // Handle clip end time change
+  const handleEndTimeChange = (index: number, value: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      const newClip = {
+        ...newClips[index],
+        // Ensure end time isn't less than start time
+        endTime: Math.max(value, newClips[index].startTime + 0.1)
+      };
+      
+      newClips[index] = newClip;
+      
+      // Notify parent of changes
+      notifyClipSettingsChange(index, newClip);
+      
+      return newClips;
+    });
+    
+    // Update video's current time to reflect the end time
+    const video = videoRefs.current[index];
+    if (video) {
+      video.currentTime = value;
+    }
+  };
+  
+  // Toggle mirror effect for video
+  const toggleMirror = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      const newClip = {
+        ...newClips[index],
+        mirrored: !newClips[index].mirrored
+      };
+      
+      newClips[index] = newClip;
+      
+      // Notify parent of changes
+      notifyClipSettingsChange(index, newClip);
+      
+      return newClips;
+    });
+  };
   
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6">
@@ -66,25 +201,77 @@ export default function VideoPreviewSection({
                     <p className="text-sm text-muted-foreground">{formatFileSize(file.size)}</p>
                   </div>
                 </div>
-                <button 
-                  className="text-muted-foreground hover:text-destructive"
-                  onClick={() => onRemoveVideo(index)}
-                >
-                  <i className="fas fa-times"></i>
-                </button>
+                <div className="flex space-x-2">
+                  <button 
+                    className="text-primary hover:text-primary/80"
+                    onClick={() => toggleMirror(index)}
+                    title="Mirror video horizontally"
+                  >
+                    <i className="fas fa-sync-alt"></i>
+                  </button>
+                  <button 
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() => onRemoveVideo(index)}
+                  >
+                    <i className="fas fa-times"></i>
+                  </button>
+                </div>
               </div>
               
               {/* Video preview */}
               <div className="mt-3 rounded-radius overflow-hidden bg-black/5">
                 {videoUrls[index] && (
                   <video 
+                    ref={el => videoRefs.current[index] = el}
                     src={videoUrls[index]}
-                    className="w-full h-auto max-h-[200px] object-contain"
+                    className={`w-full h-auto max-h-[200px] object-contain ${videoClips[index]?.mirrored ? 'scale-x-[-1]' : ''}`}
                     controls
                     preload="metadata"
+                    onLoadedMetadata={() => handleMetadataLoaded(index)}
                   />
                 )}
               </div>
+              
+              {/* Clipper sliders */}
+              {videoClips[index]?.duration > 0 && (
+                <div className="mt-4 space-y-3">
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Clip Selection</span>
+                    <span>
+                      {formatTime(videoClips[index].startTime)} - {formatTime(videoClips[index].endTime)} 
+                      (Duration: {formatTime(videoClips[index].endTime - videoClips[index].startTime)})
+                    </span>
+                  </div>
+                  
+                  {/* Start time slider */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">Start Time</label>
+                    <input 
+                      type="range"
+                      min="0"
+                      max={videoClips[index].duration}
+                      step="0.1"
+                      value={videoClips[index].startTime}
+                      onChange={(e) => handleStartTimeChange(index, parseFloat(e.target.value))}
+                      className="w-full accent-primary"
+                    />
+                  </div>
+                  
+                  {/* End time slider */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">End Time</label>
+                    <input 
+                      type="range"
+                      min="0"
+                      max={videoClips[index].duration}
+                      step="0.1"
+                      value={videoClips[index].endTime}
+                      onChange={(e) => handleEndTimeChange(index, parseFloat(e.target.value))}
+                      className="w-full accent-primary"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

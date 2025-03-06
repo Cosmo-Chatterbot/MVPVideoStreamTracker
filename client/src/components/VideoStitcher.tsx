@@ -8,8 +8,16 @@ interface VideoStitcherProps {
   username: string;
 }
 
+// Define the clip settings to be sent to the backend
+export interface VideoClipSettings {
+  startTime: number;
+  endTime: number;
+  mirrored: boolean;
+}
+
 export default function VideoStitcher({ username }: VideoStitcherProps) {
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [clipSettings, setClipSettings] = useState<VideoClipSettings[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [outputFile, setOutputFile] = useState<{
@@ -36,13 +44,24 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
 
   const handleClearFiles = () => {
     setUploadedFiles([]);
+    setClipSettings([]);
   };
 
   const handleReset = () => {
     setUploadedFiles([]);
+    setClipSettings([]);
     setIsProcessing(false);
     setProgress(0);
     setOutputFile(null);
+  };
+  
+  // Handle clip settings change from the VideoPreviewSection
+  const handleClipSettingsChange = (index: number, settings: VideoClipSettings) => {
+    setClipSettings(prev => {
+      const newSettings = [...prev];
+      newSettings[index] = settings;
+      return newSettings;
+    });
   };
 
   const startStitchingProcess = async () => {
@@ -53,7 +72,13 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     
     // Create form data for upload
     const formData = new FormData();
-    uploadedFiles.forEach(file => formData.append('videos', file));
+    uploadedFiles.forEach((file, index) => formData.append('videos', file));
+    
+    // Add clip settings to the form data if available
+    if (clipSettings.length === 2) {
+      // Add settings for each clip as JSON
+      formData.append('clipSettings', JSON.stringify(clipSettings));
+    }
     
     // Fake progress updates
     const progressInterval = setInterval(() => {
@@ -154,6 +179,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         onRemoveVideo={handleRemoveVideo}
         isProcessing={isProcessing}
         progress={progress}
+        onClipSettingsChange={handleClipSettingsChange}
       />
       
       {outputFile && (
