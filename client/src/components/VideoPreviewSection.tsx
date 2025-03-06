@@ -28,31 +28,31 @@ export default function VideoPreviewSection({
   const [videoUrls, setVideoUrls] = useState<string[]>([]);
   const [videoClips, setVideoClips] = useState<VideoClip[]>([]);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
-  
+
   // Format file size to human-readable format
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
-    
+
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    
+
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
-  
+
   // Format time in seconds to MM:SS format
   const formatTime = (seconds: number): string => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = Math.floor(seconds % 60);
     return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
-  
+
   // Create object URLs for the video files
   useEffect(() => {
     // Create new URL objects for current files
     const urls = uploadedFiles.map(file => URL.createObjectURL(file));
     setVideoUrls(urls);
-    
+
     // Initialize video clips with default values
     const newClips = uploadedFiles.map(() => ({
       startTime: 0,
@@ -61,16 +61,16 @@ export default function VideoPreviewSection({
       mirrored: false
     }));
     setVideoClips(newClips);
-    
+
     // Initialize videoRefs array
     videoRefs.current = videoRefs.current.slice(0, uploadedFiles.length);
-    
+
     // Clean up function to revoke object URLs when component unmounts or files change
     return () => {
       urls.forEach(url => URL.revokeObjectURL(url));
     };
   }, [uploadedFiles]);
-  
+
   // Handle video metadata loaded to get duration
   const handleMetadataLoaded = (index: number) => {
     const video = videoRefs.current[index];
@@ -83,13 +83,13 @@ export default function VideoPreviewSection({
           endTime: duration,
           duration: duration
         };
-        
+
         newClips[index] = newClip;
         return newClips;
       });
     }
   };
-  
+
   // Use useEffect to notify parent whenever clipSettings change
   useEffect(() => {
     videoClips.forEach((clip, index) => {
@@ -98,7 +98,7 @@ export default function VideoPreviewSection({
       }
     });
   }, [videoClips, onClipSettingsChange]);
-  
+
   // Notify parent component of clip settings changes
   const notifyClipSettingsChange = (index: number, clip: VideoClip) => {
     if (onClipSettingsChange) {
@@ -120,18 +120,18 @@ export default function VideoPreviewSection({
         // Ensure start time doesn't exceed end time
         endTime: Math.max(newClips[index].endTime, value + 0.1)
       };
-      
+
       newClips[index] = newClip;
       return newClips;
     });
-    
+
     // Update video's current time to reflect the start time
     const video = videoRefs.current[index];
     if (video) {
       video.currentTime = value;
     }
   };
-  
+
   // Handle clip end time change
   const handleEndTimeChange = (index: number, value: number) => {
     setVideoClips(clips => {
@@ -141,18 +141,18 @@ export default function VideoPreviewSection({
         // Ensure end time isn't less than start time
         endTime: Math.max(value, newClips[index].startTime + 0.1)
       };
-      
+
       newClips[index] = newClip;
       return newClips;
     });
-    
+
     // Update video's current time to reflect the end time
     const video = videoRefs.current[index];
     if (video) {
       video.currentTime = value;
     }
   };
-  
+
   // Toggle mirror effect for video
   const toggleMirror = (index: number) => {
     setVideoClips(clips => {
@@ -161,16 +161,16 @@ export default function VideoPreviewSection({
         ...newClips[index],
         mirrored: !newClips[index].mirrored
       };
-      
+
       newClips[index] = newClip;
       return newClips;
     });
   };
-  
+
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6">
       <h2 className="text-xl font-semibold mb-4">Your Videos</h2>
-      
+
       {/* Empty state */}
       {!isProcessing && uploadedFiles.length === 0 && (
         <div className="text-center py-8">
@@ -178,7 +178,7 @@ export default function VideoPreviewSection({
           <p className="text-muted-foreground">No videos uploaded yet</p>
         </div>
       )}
-      
+
       {/* Video list with previews */}
       {!isProcessing && uploadedFiles.length > 0 && (
         <div className="space-y-6">
@@ -195,7 +195,7 @@ export default function VideoPreviewSection({
               </button>
             </div>
           )}
-        
+
           {uploadedFiles.map((file, index) => (
             <div key={index} className="video-item border border-border rounded-radius p-4">
               <div className="flex items-start justify-between mb-3">
@@ -226,7 +226,7 @@ export default function VideoPreviewSection({
                   </button>
                 </div>
               </div>
-              
+
               {/* Video preview */}
               <div className="mt-3 rounded-radius overflow-hidden bg-black/5">
                 {videoUrls[index] && (
@@ -240,7 +240,7 @@ export default function VideoPreviewSection({
                   />
                 )}
               </div>
-              
+
               {/* Clipper sliders */}
               {videoClips[index]?.duration > 0 && (
                 <div className="mt-4 space-y-3">
@@ -251,7 +251,7 @@ export default function VideoPreviewSection({
                       (Duration: {formatTime(videoClips[index].endTime - videoClips[index].startTime)})
                     </span>
                   </div>
-                  
+
                   {/* Start time slider */}
                   <div className="space-y-1">
                     <label className="text-xs text-muted-foreground">Start Time</label>
@@ -265,7 +265,7 @@ export default function VideoPreviewSection({
                       className="w-full accent-primary"
                     />
                   </div>
-                  
+
                   {/* End time slider */}
                   <div className="space-y-1">
                     <label className="text-xs text-muted-foreground">End Time</label>
@@ -285,7 +285,7 @@ export default function VideoPreviewSection({
           ))}
         </div>
       )}
-      
+
       {/* Processing state */}
       {isProcessing && (
         <div className="py-6 space-y-4">
@@ -302,43 +302,6 @@ export default function VideoPreviewSection({
           <p className="text-sm text-center text-muted-foreground">This may take a few moments depending on the file sizes</p>
         </div>
       )}
-    </div>
-  );
-}
-import React, { useState, useEffect } from 'react';
-
-interface VideoPreviewSectionProps {
-  videoUrl?: string;
-}
-
-export default function VideoPreviewSection({ videoUrl }: VideoPreviewSectionProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
-  
-  // Using a proper dependency array to avoid infinite loop
-  useEffect(() => {
-    if (videoUrl) {
-      // Reset playing state when video URL changes
-      setIsPlaying(false);
-    }
-  }, [videoUrl]);
-  
-  if (!videoUrl) {
-    return (
-      <div className="flex items-center justify-center bg-gray-100 rounded-lg h-64">
-        <p className="text-gray-500">No video selected</p>
-      </div>
-    );
-  }
-  
-  return (
-    <div className="video-preview">
-      <video 
-        src={videoUrl} 
-        controls
-        className="w-full rounded-lg"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-      />
     </div>
   );
 }

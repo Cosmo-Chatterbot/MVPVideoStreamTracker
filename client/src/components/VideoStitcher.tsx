@@ -230,10 +230,6 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     </div>
   );
 }
-import React, { useState } from 'react';
-import VideoPreviewSection from './VideoPreviewSection';
-
-export default function VideoStitcher() {
   const [selectedVideo, setSelectedVideo] = useState<string | undefined>(undefined);
   
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
