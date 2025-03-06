@@ -61,7 +61,7 @@ export default function UploadSection({
       
       {/* Dropzone */}
       <div 
-        className={`dropzone rounded-radius p-8 mb-4 cursor-pointer text-center transition-all hover:bg-secondary/30 ${isProcessing ? 'opacity-50 pointer-events-none' : ''}`}
+        className={`dropzone rounded-radius p-8 mb-4 cursor-pointer text-center transition-all hover:bg-secondary/30 ${isProcessing ? 'opacity-50' : ''} ${isProcessing ? 'pointer-events-none' : ''}`}
         onClick={handleDropzoneClick}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
