@@ -240,7 +240,8 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     }
   };
   
-  return (
+  
+
     <div className="container mx-auto py-4">
       <div className="mb-4">
         <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -261,5 +262,5 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
       
       <VideoPreviewSection videoUrl={selectedVideo} />
     </div>
-  );
-}
+  
+
