@@ -189,6 +189,20 @@ export default function VideoPreviewSection({
       {/* Video list with previews */}
       {!isProcessing && uploadedFiles.length > 0 && (
         <div className="space-y-6">
+          {/* Switch places button (only show when exactly 2 videos) */}
+          {uploadedFiles.length === 2 && (
+            <div className="flex justify-center mb-2">
+              <button 
+                className="bg-secondary hover:bg-secondary/80 text-secondary-foreground px-4 py-2 rounded-radius flex items-center gap-2"
+                onClick={() => onRemoveVideo(-1)} // Using -1 as a special value to indicate switch
+                title="Switch video positions"
+              >
+                <i className="fas fa-exchange-alt"></i>
+                Switch Video Positions
+              </button>
+            </div>
+          )}
+        
           {uploadedFiles.map((file, index) => (
             <div key={index} className="video-item border border-border rounded-radius p-4">
               <div className="flex items-start justify-between mb-3">
@@ -208,12 +222,14 @@ export default function VideoPreviewSection({
                     title="Mirror video horizontally"
                   >
                     <i className="fas fa-sync-alt"></i>
+                    <span className="sr-only">Mirror</span>
                   </button>
                   <button 
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => onRemoveVideo(index)}
                   >
                     <i className="fas fa-times"></i>
+                    <span className="sr-only">Remove</span>
                   </button>
                 </div>
               </div>

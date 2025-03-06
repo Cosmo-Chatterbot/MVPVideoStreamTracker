@@ -37,9 +37,30 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
   };
 
   const handleRemoveVideo = (index: number) => {
-    const newFiles = [...uploadedFiles];
-    newFiles.splice(index, 1);
-    setUploadedFiles(newFiles);
+    if (index === -1) {
+      // Special case: switch positions
+      if (uploadedFiles.length === 2) {
+        // Swap the files
+        const newFiles = [uploadedFiles[1], uploadedFiles[0]];
+        setUploadedFiles(newFiles);
+        
+        // Swap the clip settings too if they exist
+        if (clipSettings.length === 2) {
+          const newClipSettings = [clipSettings[1], clipSettings[0]];
+          setClipSettings(newClipSettings);
+        }
+      }
+    } else {
+      // Regular remove functionality
+      const newFiles = [...uploadedFiles];
+      newFiles.splice(index, 1);
+      setUploadedFiles(newFiles);
+      
+      // Also update clip settings
+      const newClipSettings = [...clipSettings];
+      newClipSettings.splice(index, 1);
+      setClipSettings(newClipSettings);
+    }
   };
 
   const handleClearFiles = () => {
