@@ -1,3 +1,5 @@
+import React, { useState, useEffect } from 'react';
+
 interface VideoPreviewSectionProps {
   uploadedFiles: File[];
   onRemoveVideo: (index: number) => void;
@@ -11,6 +13,9 @@ export default function VideoPreviewSection({
   isProcessing,
   progress
 }: VideoPreviewSectionProps) {
+  // Create object URLs for the video files
+  const [videoUrls, setVideoUrls] = useState<string[]>([]);
+  
   // Format file size to human-readable format
   const formatFileSize = (bytes: number): string => {
     if (bytes === 0) return '0 Bytes';
@@ -21,6 +26,18 @@ export default function VideoPreviewSection({
     
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
+  
+  // Create object URLs for the video files
+  useEffect(() => {
+    // Create new URL objects for current files
+    const urls = uploadedFiles.map(file => URL.createObjectURL(file));
+    setVideoUrls(urls);
+    
+    // Clean up function to revoke object URLs when component unmounts or files change
+    return () => {
+      urls.forEach(url => URL.revokeObjectURL(url));
+    };
+  }, [uploadedFiles]);
   
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6">
@@ -34,12 +51,12 @@ export default function VideoPreviewSection({
         </div>
       )}
       
-      {/* Video list */}
+      {/* Video list with previews */}
       {!isProcessing && uploadedFiles.length > 0 && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {uploadedFiles.map((file, index) => (
             <div key={index} className="video-item border border-border rounded-radius p-4">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center">
                   <div className="bg-secondary w-10 h-10 rounded-radius flex items-center justify-center mr-3">
                     <i className="fas fa-video text-secondary-foreground"></i>
@@ -55,6 +72,18 @@ export default function VideoPreviewSection({
                 >
                   <i className="fas fa-times"></i>
                 </button>
+              </div>
+              
+              {/* Video preview */}
+              <div className="mt-3 rounded-radius overflow-hidden bg-black/5">
+                {videoUrls[index] && (
+                  <video 
+                    src={videoUrls[index]}
+                    className="w-full h-auto max-h-[200px] object-contain"
+                    controls
+                    preload="metadata"
+                  />
+                )}
               </div>
             </div>
           ))}
