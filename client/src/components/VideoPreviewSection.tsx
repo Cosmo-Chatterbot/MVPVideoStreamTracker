@@ -305,3 +305,40 @@ export default function VideoPreviewSection({
     </div>
   );
 }
+import React, { useState, useEffect } from 'react';
+
+interface VideoPreviewSectionProps {
+  videoUrl?: string;
+}
+
+export default function VideoPreviewSection({ videoUrl }: VideoPreviewSectionProps) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  
+  // Using a proper dependency array to avoid infinite loop
+  useEffect(() => {
+    if (videoUrl) {
+      // Reset playing state when video URL changes
+      setIsPlaying(false);
+    }
+  }, [videoUrl]);
+  
+  if (!videoUrl) {
+    return (
+      <div className="flex items-center justify-center bg-gray-100 rounded-lg h-64">
+        <p className="text-gray-500">No video selected</p>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="video-preview">
+      <video 
+        src={videoUrl} 
+        controls
+        className="w-full rounded-lg"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+      />
+    </div>
+  );
+}
