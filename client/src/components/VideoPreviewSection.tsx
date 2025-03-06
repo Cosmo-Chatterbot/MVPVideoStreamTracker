@@ -85,14 +85,19 @@ export default function VideoPreviewSection({
         };
         
         newClips[index] = newClip;
-        
-        // Notify parent of changes once metadata is loaded
-        notifyClipSettingsChange(index, newClip);
-        
         return newClips;
       });
     }
   };
+  
+  // Use useEffect to notify parent whenever clipSettings change
+  useEffect(() => {
+    videoClips.forEach((clip, index) => {
+      if (clip.duration > 0) { // Only notify when we have valid clips with duration
+        notifyClipSettingsChange(index, clip);
+      }
+    });
+  }, [videoClips, onClipSettingsChange]);
   
   // Notify parent component of clip settings changes
   const notifyClipSettingsChange = (index: number, clip: VideoClip) => {
@@ -117,10 +122,6 @@ export default function VideoPreviewSection({
       };
       
       newClips[index] = newClip;
-      
-      // Notify parent of changes
-      notifyClipSettingsChange(index, newClip);
-      
       return newClips;
     });
     
@@ -142,10 +143,6 @@ export default function VideoPreviewSection({
       };
       
       newClips[index] = newClip;
-      
-      // Notify parent of changes
-      notifyClipSettingsChange(index, newClip);
-      
       return newClips;
     });
     
@@ -166,10 +163,6 @@ export default function VideoPreviewSection({
       };
       
       newClips[index] = newClip;
-      
-      // Notify parent of changes
-      notifyClipSettingsChange(index, newClip);
-      
       return newClips;
     });
   };

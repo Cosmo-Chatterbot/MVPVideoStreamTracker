@@ -3,6 +3,7 @@ import UploadSection from "./UploadSection";
 import VideoPreviewSection from "./VideoPreviewSection";
 import ResultSection from "./ResultSection";
 import HelpSection from "./HelpSection";
+import ThemeCustomizer from "./ThemeCustomizer";
 
 interface VideoStitcherProps {
   username: string;
@@ -20,6 +21,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
   const [clipSettings, setClipSettings] = useState<VideoClipSettings[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [showThemeCustomizer, setShowThemeCustomizer] = useState(false);
   const [outputFile, setOutputFile] = useState<{
     name: string;
     size: string;
@@ -177,7 +179,15 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
       <div className="bg-card rounded-radius shadow-md p-6 mb-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-2">
           <h1 className="text-2xl font-bold text-foreground mb-2 sm:mb-0">Video Stitcher</h1>
-          <div className="flex items-center">
+          <div className="flex items-center space-x-3">
+            <button 
+              onClick={() => setShowThemeCustomizer(!showThemeCustomizer)}
+              className="bg-secondary hover:bg-secondary/80 text-secondary-foreground px-3 py-1 rounded-full text-sm font-medium flex items-center"
+              title="Customize app theme"
+            >
+              <i className="fas fa-palette mr-2"></i>
+              Theme
+            </button>
             <span className="bg-primary/10 text-primary-foreground px-3 py-1 rounded-full text-sm font-medium">
               <i className="fas fa-user mr-2"></i>
               {username}
@@ -186,6 +196,11 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         </div>
         <p className="text-muted-foreground">Join two videos into a single file with our easy-to-use stitching tool.</p>
       </div>
+      
+      {/* Theme Customizer */}
+      {showThemeCustomizer && (
+        <ThemeCustomizer onClose={() => setShowThemeCustomizer(false)} />
+      )}
       
       <UploadSection 
         uploadedFiles={uploadedFiles}

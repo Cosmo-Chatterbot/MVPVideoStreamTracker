@@ -1,0 +1,187 @@
+HTML (Design Card Markup):
+
+html
+Copy
+<div class="card white-label-card">
+  <h2>Customize Your Theme</h2>
+  
+  <div class="form-group">
+    <label for="themeMode">Theme Mode:</label>
+    <select id="themeMode">
+      <option value="light">Light Mode</option>
+      <option value="dark">Dark Mode</option>
+    </select>
+  </div>
+  
+  <div class="form-group">
+    <label for="primaryColor">Primary Color:</label>
+    <input type="color" id="primaryColor" value="#00aaff" />
+  </div>
+  
+  <div class="form-group">
+    <label for="backgroundColor">Background Color:</label>
+    <input type="color" id="backgroundColor" value="#ffffff" />
+  </div>
+  
+  <div class="form-group">
+    <label for="accentColor">Accent Color:</label>
+    <input type="color" id="accentColor" value="#ffaa00" />
+  </div>
+  
+  <div class="form-group">
+    <label for="foregroundColor">Foreground Color:</label>
+    <input type="color" id="foregroundColor" value="#000000" />
+  </div>
+  
+  <button id="applyThemeBtn" class="button">Apply Theme</button>
+  <button id="resetThemeBtn" class="button">Reset Theme</button>
+</div>
+CSS (Styling for the Card & Theme Variables):
+
+css
+Copy
+:root {
+  /* Default Light Mode Variables */
+  --background: 222 100% 81%;
+  --foreground: 246 100% 16%;
+  --primary: 223 100% 73%;
+  --accent: 221 100% 87%;
+  --radius: 0.65rem;
+  --card: 221 100% 99%;
+  --card-foreground: 246 100% 16%;
+  --border: 222 95% 72%;
+}
+
+/* Dark Mode overrides when the .dark-mode class is applied */
+.dark-mode {
+  --background: 222 25% 10%;
+  --foreground: 246 100% 90%;
+  --primary: 223 30% 50%;
+  --accent: 221 20% 50%;
+}
+
+/* White Label Card styling */
+.white-label-card {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  padding: 1rem;
+  background-color: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  margin-bottom: 1rem;
+}
+
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+/* Button styling (reusing existing styles) */
+.button {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--foreground));
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 600;
+  margin-right: 0.5rem;
+}
+
+.button:hover {
+  opacity: 0.9;
+}
+JavaScript (Theme Customization Logic with Persistence):
+
+js
+Copy
+const themeMode = document.getElementById('themeMode');
+const primaryColorInput = document.getElementById('primaryColor');
+const backgroundColorInput = document.getElementById('backgroundColor');
+const accentColorInput = document.getElementById('accentColor');
+const foregroundColorInput = document.getElementById('foregroundColor');
+const applyThemeBtn = document.getElementById('applyThemeBtn');
+const resetThemeBtn = document.getElementById('resetThemeBtn');
+
+// Apply the theme settings based on the selected values
+function applyTheme() {
+  // Toggle Light/Dark mode by adding or removing the class on body
+  if (themeMode.value === 'dark') {
+    document.body.classList.add('dark-mode');
+  } else {
+    document.body.classList.remove('dark-mode');
+  }
+
+  // Update CSS variables based on the color pickers
+  document.documentElement.style.setProperty('--primary', primaryColorInput.value);
+  document.documentElement.style.setProperty('--background', backgroundColorInput.value);
+  document.documentElement.style.setProperty('--accent', accentColorInput.value);
+  document.documentElement.style.setProperty('--foreground', foregroundColorInput.value);
+
+  // Save choices to localStorage for persistence across sessions
+  localStorage.setItem('themeMode', themeMode.value);
+  localStorage.setItem('primaryColor', primaryColorInput.value);
+  localStorage.setItem('backgroundColor', backgroundColorInput.value);
+  localStorage.setItem('accentColor', accentColorInput.value);
+  localStorage.setItem('foregroundColor', foregroundColorInput.value);
+}
+
+applyThemeBtn.addEventListener('click', () => {
+  applyTheme();
+  alert('Theme applied successfully!');
+});
+
+// Reset the theme settings to defaults
+resetThemeBtn.addEventListener('click', () => {
+  localStorage.clear();
+  location.reload();
+});
+
+// On page load, restore any saved theme settings
+window.addEventListener('DOMContentLoaded', () => {
+  const savedMode = localStorage.getItem('themeMode');
+  const savedPrimary = localStorage.getItem('primaryColor');
+  const savedBackground = localStorage.getItem('backgroundColor');
+  const savedAccent = localStorage.getItem('accentColor');
+  const savedForeground = localStorage.getItem('foregroundColor');
+
+  if (savedMode) {
+    themeMode.value = savedMode;
+    if (savedMode === 'dark') {
+      document.body.classList.add('dark-mode');
+    }
+  }
+  if (savedPrimary) {
+    primaryColorInput.value = savedPrimary;
+    document.documentElement.style.setProperty('--primary', savedPrimary);
+  }
+  if (savedBackground) {
+    backgroundColorInput.value = savedBackground;
+    document.documentElement.style.setProperty('--background', savedBackground);
+  }
+  if (savedAccent) {
+    accentColorInput.value = savedAccent;
+    document.documentElement.style.setProperty('--accent', savedAccent);
+  }
+  if (savedForeground) {
+    foregroundColorInput.value = savedForeground;
+    document.documentElement.style.setProperty('--foreground', savedForeground);
+  }
+});
+Why This Option Is Most Robust
+Comprehensive Control:
+Users can adjust multiple key aspects (primary, background, accent, and foreground colors) along with the overall theme mode (light/dark).
+
+Dynamic Updates:
+Changes are applied instantly by updating CSS variables, ensuring the UI immediately reflects user choices.
+
+Persistence:
+The settings are stored in localStorage, so users see their custom theme even after refreshing or revisiting the page.
+
+Extensibility:
+This panel can be easily extended with more options (like typography, border styles, etc.) to meet further branding needs.
+
+This design card gives a full white label experience with robust customization options, ensuring your tool can be tailored exactly to your or your users’ branding requirements.
