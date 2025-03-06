@@ -52,15 +52,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .replace(/[:.]/g, '-'); // Replace colons and dots for safe filename
       const outputFile = path.join(uploadsDir, `${dateTimeString}_ministitcher.mp4`);
 
-      // Create a temporary concat file
-      const concatFilePath = path.join(uploadsDir, 'concat.txt');
-      fs.writeFileSync(concatFilePath, `file '${file1}'\nfile '${file2}'`);
-      
-      // Build FFmpeg command for joining videos using the concat demuxer
-      const ffmpegCmd = `ffmpeg -y -f concat -safe 0 -i "${concatFilePath}" -c copy "${outputFile}"`;
+      // Let's use a simpler approach with the filter_complex
+      const ffmpegCmd = `ffmpeg -y -i "${file1}" -i "${file2}" -filter_complex "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[outv][outa]" -map "[outv]" -map "[outa]" "${outputFile}"`;
 
       // Execute FFmpeg command
-      await execAsync(ffmpegCmd);
+      console.log('Running FFmpeg command:', ffmpegCmd);
+      
+      try {
+        const { stdout, stderr } = await execAsync(ffmpegCmd);
+        if (stderr) console.log('FFmpeg stderr:', stderr);
+        if (stdout) console.log('FFmpeg stdout:', stdout);
+      } catch (error) {
+        console.error('FFmpeg execution error:', error);
+        throw error;
+      }
 
       // Set response headers for file download
       res.setHeader('Content-Disposition', `attachment; filename="${path.basename(outputFile)}"`);
@@ -76,7 +81,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fs.unlinkSync(file1);
           fs.unlinkSync(file2);
           fs.unlinkSync(outputFile);
-          fs.unlinkSync(concatFilePath);
         } catch (err) {
           console.error('Error cleaning up files:', err);
         }
