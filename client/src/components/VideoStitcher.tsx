@@ -27,12 +27,13 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     size: string;
     url: string;
   } | null>(null);
+  const [selectedVideo, setSelectedVideo] = useState<string | undefined>(undefined);
 
   const handleFileUpload = (files: File[]) => {
     // Limit to 2 files total
     const availableSlots = 2 - uploadedFiles.length;
     const filesToAdd = files.slice(0, availableSlots);
-    
+
     if (filesToAdd.length > 0) {
       setUploadedFiles([...uploadedFiles, ...filesToAdd]);
     }
@@ -45,7 +46,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         // Swap the files
         const newFiles = [uploadedFiles[1], uploadedFiles[0]];
         setUploadedFiles(newFiles);
-        
+
         // Swap the clip settings too if they exist
         if (clipSettings.length === 2) {
           const newClipSettings = [clipSettings[1], clipSettings[0]];
@@ -57,7 +58,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
       const newFiles = [...uploadedFiles];
       newFiles.splice(index, 1);
       setUploadedFiles(newFiles);
-      
+
       // Also update clip settings
       const newClipSettings = [...clipSettings];
       newClipSettings.splice(index, 1);
@@ -77,7 +78,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     setProgress(0);
     setOutputFile(null);
   };
-  
+
   // Handle clip settings change from the VideoPreviewSection
   const handleClipSettingsChange = (index: number, settings: VideoClipSettings) => {
     setClipSettings(prev => {
@@ -89,20 +90,20 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
 
   const startStitchingProcess = async () => {
     if (uploadedFiles.length !== 2) return;
-    
+
     setIsProcessing(true);
     setProgress(0);
-    
+
     // Create form data for upload
     const formData = new FormData();
     uploadedFiles.forEach((file, index) => formData.append('videos', file));
-    
+
     // Add clip settings to the form data if available
     if (clipSettings.length === 2) {
       // Add settings for each clip as JSON
       formData.append('clipSettings', JSON.stringify(clipSettings));
     }
-    
+
     // Fake progress updates
     const progressInterval = setInterval(() => {
       setProgress(prev => {
@@ -113,26 +114,26 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         return prev + 5;
       });
     }, 300);
-    
+
     try {
       // Upload to server for processing
       const response = await fetch('/api/stitch', {
         method: 'POST',
         body: formData
       });
-      
+
       if (!response.ok) {
         throw new Error('Error stitching videos');
       }
-      
+
       // Complete the progress
       clearInterval(progressInterval);
       setProgress(100);
-      
+
       // Get the result data
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
-      
+
       // Get filename from Content-Disposition header if available
       let filename = 'stitched_video.mp4';
       const contentDisposition = response.headers.get('Content-Disposition');
@@ -142,14 +143,14 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
           filename = filenameMatch[1];
         }
       }
-      
+
       // Set output file information
       setOutputFile({
         name: filename,
         size: `${(blob.size / (1024 * 1024)).toFixed(1)} MB`,
         url
       });
-      
+
       // Reset state for new uploads
       setUploadedFiles([]);
       setIsProcessing(false);
@@ -161,10 +162,10 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
       // You could add toast error notification here
     }
   };
-  
+
   const handleDownload = () => {
     if (!outputFile) return;
-    
+
     const link = document.createElement('a');
     link.href = outputFile.url;
     link.download = outputFile.name;
@@ -196,12 +197,12 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         </div>
         <p className="text-muted-foreground">Join two videos into a single file with our easy-to-use stitching tool.</p>
       </div>
-      
+
       {/* Theme Customizer */}
       {showThemeCustomizer && (
         <ThemeCustomizer onClose={() => setShowThemeCustomizer(false)} />
       )}
-      
+
       <UploadSection 
         uploadedFiles={uploadedFiles}
         onFileUpload={handleFileUpload}
@@ -209,7 +210,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         onStitchVideos={startStitchingProcess}
         isProcessing={isProcessing}
       />
-      
+
       <VideoPreviewSection 
         uploadedFiles={uploadedFiles}
         onRemoveVideo={handleRemoveVideo}
@@ -217,7 +218,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         progress={progress}
         onClipSettingsChange={handleClipSettingsChange}
       />
-      
+
       {outputFile && (
         <ResultSection 
           outputFile={outputFile}
@@ -225,42 +226,8 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
           onCreateNew={handleReset}
         />
       )}
-      
+
       <HelpSection />
     </div>
   );
 }
-  const [selectedVideo, setSelectedVideo] = useState<string | undefined>(undefined);
-  
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setSelectedVideo(url);
-    }
-  };
-  
-  
-
-    <div className="container mx-auto py-4">
-      <div className="mb-4">
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Upload Video
-        </label>
-        <input
-          type="file"
-          accept="video/*"
-          onChange={handleFileUpload}
-          className="block w-full text-sm text-gray-500
-                   file:mr-4 file:py-2 file:px-4
-                   file:rounded-md file:border-0
-                   file:text-sm file:font-semibold
-                   file:bg-blue-50 file:text-blue-700
-                   hover:file:bg-blue-100"
-        />
-      </div>
-      
-      <VideoPreviewSection videoUrl={selectedVideo} />
-    </div>
-  
-
