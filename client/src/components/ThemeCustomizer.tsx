@@ -1,152 +1,119 @@
+
 import React, { useEffect, useState } from 'react';
 
 interface ThemeCustomizerProps {
   onClose?: () => void;
 }
 
-// Helper function to convert HEX to HSL
+// Helper function to convert HEX to HSL string (format: "H S% L%")
 const hexToHSL = (hex: string): string => {
-  // Remove the # if present
   hex = hex.replace('#', '');
-  
-  // Convert hex to rgb
   const r = parseInt(hex.substring(0, 2), 16) / 255;
   const g = parseInt(hex.substring(2, 4), 16) / 255;
   const b = parseInt(hex.substring(4, 6), 16) / 255;
-  
-  // Find greatest and smallest channel values
   const cmin = Math.min(r, g, b);
   const cmax = Math.max(r, g, b);
   const delta = cmax - cmin;
   
   let h = 0;
-  let s = 0;
-  let l = 0;
-  
-  // Calculate hue
-  if (delta === 0) {
-    h = 0;
-  } else if (cmax === r) {
-    h = ((g - b) / delta) % 6;
-  } else if (cmax === g) {
-    h = (b - r) / delta + 2;
-  } else {
-    h = (r - g) / delta + 4;
+  if (delta !== 0) {
+    if (cmax === r) {
+      h = ((g - b) / delta) % 6;
+    } else if (cmax === g) {
+      h = (b - r) / delta + 2;
+    } else {
+      h = (r - g) / delta + 4;
+    }
   }
-  
   h = Math.round(h * 60);
   if (h < 0) h += 360;
   
-  // Calculate lightness
-  l = (cmax + cmin) / 2;
+  const l = (cmax + cmin) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
   
-  // Calculate saturation
-  s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  const sPercent = Math.round(s * 100);
+  const lPercent = Math.round(l * 100);
   
-  // Convert to percentages
-  s = Math.round(s * 100);
-  l = Math.round(l * 100);
-  
-  return `${h} ${s}% ${l}%`;
+  return `${h} ${sPercent}% ${lPercent}%`;
 };
 
-export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
+const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
-  const [primaryColor, setPrimaryColor] = useState('#738cff'); // Default from theme.json
+  const [primaryColor, setPrimaryColor] = useState('#738cff');
   const [borderRadius, setBorderRadius] = useState<number>(0.65);
   const [themeVariant, setThemeVariant] = useState<'vibrant' | 'professional' | 'tint'>('vibrant');
-  
-  // Load saved theme on component mount
+
+  // Load saved settings on mount
   useEffect(() => {
-    // Get current theme settings from document styles or local storage
     const currentMode = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
     setThemeMode(currentMode);
-    
-    // Try to get saved settings
+
     const savedPrimary = localStorage.getItem('primaryColor');
     const savedRadius = localStorage.getItem('borderRadius');
     const savedVariant = localStorage.getItem('themeVariant') as 'vibrant' | 'professional' | 'tint' | null;
-    
+
     if (savedPrimary) setPrimaryColor(savedPrimary);
     if (savedRadius) setBorderRadius(parseFloat(savedRadius));
     if (savedVariant) setThemeVariant(savedVariant);
-    
-    // If no saved settings, try to extract current theme
-    const computedStyle = getComputedStyle(document.documentElement);
-    const currentPrimary = computedStyle.getPropertyValue('--primary').trim();
-    
-    if (!savedPrimary && currentPrimary) {
-      // This is simplified - would need conversion from HSL to hex in a real app
-      // Just keeping the existing primary if we can't extract it clearly
-    }
   }, []);
-  
-  // Apply theme function
+
+  // Apply theme: update DOM CSS variables and save settings
   const applyTheme = (
     mode: 'light' | 'dark', 
     primary: string,
     radius: number,
     variant: 'vibrant' | 'professional' | 'tint'
   ) => {
-    // Toggle dark mode class
     if (mode === 'dark') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
 
-    // Convert hex to HSL for primary color
+    // Convert hex primary color to HSL (for example: "hsl(205 77% 65%)")
     const primaryHSL = hexToHSL(primary);
-    
-    // Create theme object matching theme.json format
-    const themeConfig = {
-      variant: variant,
-      primary: `hsl(${primaryHSL})`,
-      appearance: mode,
-      radius: radius
-    };
-    
-    // In a production app, you'd update the theme.json file via API
-    // Here we'll update the CSS variables directly
+    document.documentElement.style.setProperty('--primary', `hsl(${primaryHSL})`);
     document.documentElement.style.setProperty('--radius', `${radius}rem`);
-    
+
     // Save settings to localStorage
     localStorage.setItem('themeMode', mode);
     localStorage.setItem('primaryColor', primary);
     localStorage.setItem('borderRadius', radius.toString());
     localStorage.setItem('themeVariant', variant);
-    
-    // Log the theme config we would normally save to theme.json
+
+    // Log the theme config (this would normally be sent to an API or saved to a file)
+    const themeConfig = {
+      variant,
+      primary: `hsl(${primaryHSL})`,
+      appearance: mode,
+      radius,
+    };
     console.log('Theme config to save:', themeConfig);
   };
-  
-  // Handle apply theme button click
+
   const handleApplyTheme = () => {
     applyTheme(themeMode, primaryColor, borderRadius, themeVariant);
-    // Show success message
     alert('Theme applied successfully!');
     if (onClose) onClose();
   };
-  
-  // Handle reset theme button click
+
   const handleResetTheme = () => {
-    // Clear localStorage theme settings
     localStorage.removeItem('themeMode');
     localStorage.removeItem('primaryColor');
     localStorage.removeItem('borderRadius');
     localStorage.removeItem('themeVariant');
-    
-    // Reset to defaults
+
+    // Reset state to defaults
     setThemeMode('light');
     setPrimaryColor('#738cff');
     setBorderRadius(0.65);
     setThemeVariant('vibrant');
-    
+
     // Apply default theme
     applyTheme('light', '#738cff', 0.65, 'vibrant');
     if (onClose) onClose();
   };
-  
+
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6 border border-border">
       <div className="flex justify-between items-center mb-4">
@@ -163,9 +130,9 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
       </div>
       
       <div className="space-y-6">
-        {/* Theme Mode */}
+        {/* Appearance Toggle */}
         <div className="form-group">
-          <label htmlFor="themeMode" className="block text-sm font-medium mb-2">Appearance:</label>
+          <label className="block text-sm font-medium mb-2">Appearance:</label>
           <div className="flex space-x-2">
             <button
               onClick={() => setThemeMode('light')}
@@ -175,9 +142,7 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
                   : 'bg-muted text-muted-foreground'
               }`}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" 
-                   stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" 
-                   className="mr-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
                 <circle cx="12" cy="12" r="4"></circle>
                 <path d="M12 2v2"></path>
                 <path d="M12 20v2"></path>
@@ -198,9 +163,7 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
                   : 'bg-muted text-muted-foreground'
               }`}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" 
-                   stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" 
-                   className="mr-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
               </svg>
               Dark
@@ -208,9 +171,9 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
           </div>
         </div>
         
-        {/* Theme Style */}
+        {/* Style Variant */}
         <div className="form-group">
-          <label htmlFor="themeVariant" className="block text-sm font-medium mb-2">Style:</label>
+          <label className="block text-sm font-medium mb-2">Style:</label>
           <div className="flex space-x-2">
             <button
               onClick={() => setThemeVariant('vibrant')}
@@ -245,7 +208,7 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
           </div>
         </div>
         
-        {/* Primary Color */}
+        {/* Primary Color Picker */}
         <div className="form-group">
           <label htmlFor="primaryColor" className="block text-sm font-medium mb-2">Primary Color:</label>
           <div className="flex items-center">
@@ -287,7 +250,7 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
           </div>
         </div>
         
-        {/* Border Radius */}
+        {/* Border Radius Slider */}
         <div className="form-group">
           <label htmlFor="borderRadius" className="block text-sm font-medium mb-2">
             Border Radius: {borderRadius.toFixed(2)}rem
@@ -325,15 +288,14 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
             </div>
             <div 
               className="p-3 bg-muted text-foreground rounded-md"
-              style={{
-                borderRadius: `${borderRadius}rem`
-              }}
+              style={{ borderRadius: `${borderRadius}rem` }}
             >
               Secondary
             </div>
           </div>
         </div>
         
+        {/* Action Buttons */}
         <div className="flex space-x-3 mt-6">
           <button 
             onClick={handleApplyTheme}
@@ -351,4 +313,6 @@ export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
       </div>
     </div>
   );
-}
+};
+
+export default ThemeCustomizer;
