@@ -1,0 +1,304 @@
+The example is split into two parts:
+
+Front-End (HTML/CSS/JS) – A simple page that mirrors the “Video Reverser” layout/styles, lets you upload two videos, and triggers a stitch request.
+Back-End (Node + Express + FFmpeg) – A minimal server that receives the two videos, stitches them (using FFmpeg), renames the stitched file as date_time_tool.mp4, and returns the resulting file.
+Note:
+
+The styling below copies the general structure and Tailwind-like classes from your Video Reverser tool.
+You’ll need to install and configure FFmpeg on your server for the stitching to work.
+This is a bare-bones example—feel free to customize and expand as needed.
+1. Front-End: mini-stitcher.html
+html
+Copy
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mini Stitcher</title>
+
+  <!-- Copy the style variables from your Video Reverser tool -->
+  <style>
+    :root {
+      --success: 142 72% 29%;
+      --success-foreground: 0 0% 100%;
+      --background: 222 100% 81%;
+      --foreground: 246 100% 16%;
+      --muted: 222 95% 72%;
+      --muted-foreground: 246 100% 16%;
+      --popover: 221 100% 99%;
+      --popover-foreground: 246 100% 16%;
+      --card: 221 100% 99%;
+      --card-foreground: 246 100% 16%;
+      --border: 222 95% 72%;
+      --input: 222 95% 72%;
+      --primary: 223 100% 73%;
+      --primary-foreground: 221 100% 99%;
+      --secondary: 221 100% 87%;
+      --secondary-foreground: 246 100% 16%;
+      --accent: 221 100% 87%;
+      --accent-foreground: 246 100% 16%;
+      --destructive: 0 84.2% 60.2%;
+      --destructive-foreground: 60 9.1% 97.8%;
+      --ring: 223 100% 73%;
+      --radius: 0.65rem;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+      background-color: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* Basic utility classes (similar to Tailwind) */
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+    .card {
+      background-color: hsl(var(--card));
+      color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .card h2 {
+      margin-top: 0;
+      margin-bottom: 1rem;
+    }
+    .button {
+      background-color: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .button:hover {
+      opacity: 0.9;
+    }
+    .dropzone {
+      border: 2px dashed hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 1rem;
+    }
+    .video-list {
+      margin-top: 1rem;
+    }
+    .video-item {
+      margin-bottom: 0.5rem;
+    }
+    .footer-btn {
+      display: block;
+      margin: 1rem auto;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <div class="card">
+      <h1>Welcome, username</h1>
+      <p>This is the <strong>Mini Stitcher</strong> tool. It will join any 2 videos into a single file.</p>
+    </div>
+
+    <!-- Upload Section -->
+    <div class="card">
+      <h2>Upload Videos</h2>
+      <label class="dropzone" for="videoInput">
+        <p>Drag videos here or click to select files</p>
+      </label>
+      <input 
+        id="videoInput" 
+        type="file" 
+        multiple 
+        accept="video/*" 
+        style="display:none" 
+      />
+
+      <button id="stitchBtn" class="button">
+        Stitch Selected Videos
+      </button>
+    </div>
+
+    <!-- Video List -->
+    <div class="card">
+      <h2>Your Videos</h2>
+      <div id="videoList" class="video-list"></div>
+    </div>
+
+    <!-- Optional "Stitch All" in Footer (if you want a batch operation) -->
+    <button id="stitchAllBtn" class="button footer-btn">
+      Stitch All (Placeholder)
+    </button>
+  </div>
+
+  <script>
+    const videoInput = document.getElementById('videoInput');
+    const videoList = document.getElementById('videoList');
+    const stitchBtn = document.getElementById('stitchBtn');
+    const stitchAllBtn = document.getElementById('stitchAllBtn');
+
+    let uploadedFiles = [];
+
+    // Handle file selection
+    videoInput.addEventListener('change', (e) => {
+      uploadedFiles = Array.from(e.target.files);
+      renderVideoList();
+    });
+
+    // Render the list of selected videos
+    function renderVideoList() {
+      videoList.innerHTML = '';
+      uploadedFiles.forEach((file) => {
+        const item = document.createElement('div');
+        item.classList.add('video-item');
+        item.textContent = file.name;
+        videoList.appendChild(item);
+      });
+    }
+
+    // Click to stitch exactly 2 videos
+    stitchBtn.addEventListener('click', async () => {
+      if (uploadedFiles.length !== 2) {
+        alert('Please select exactly 2 videos to stitch.');
+        return;
+      }
+
+      // Prepare form data
+      const formData = new FormData();
+      uploadedFiles.forEach((file) => formData.append('videos', file));
+
+      try {
+        // Send POST to the server route that handles stitching
+        const response = await fetch('/stitch', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          throw new Error('Stitch request failed');
+        }
+
+        // The server should respond with the stitched file as an attachment
+        // If it returns a Blob, you can download it directly in the browser:
+        const blob = await response.blob();
+        
+        // Generate a temporary link to trigger a download
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'stitched_date_time_tool.mp4'; // or set by server
+        link.click();
+
+        // Clean up
+        window.URL.revokeObjectURL(url);
+        alert('Stitching complete! File downloaded.');
+      } catch (error) {
+        console.error(error);
+        alert('Error stitching videos.');
+      }
+    });
+
+    // Optional: "Stitch All" placeholder
+    stitchAllBtn.addEventListener('click', () => {
+      alert('This button can be used to stitch more than 2 videos at once. Implementation not shown.');
+    });
+  </script>
+</body>
+</html>
+How it works (Front-End)
+The Upload Videos section uses an invisible file input (type="file") behind a “dropzone” label.
+When you pick files, it stores them in uploadedFiles and lists them in the “Your Videos” card.
+The “Stitch Selected Videos” button sends the two files to /stitch (an endpoint on your server).
+On success, it expects a stitched video file in the response, which it then triggers as a browser download.
+2. Back-End (Node + Express + FFmpeg): server.js
+Below is a minimal Node.js + Express server that uses Multer to handle file uploads and FFmpeg to stitch them.
+
+Install dependencies (in your project folder):
+bash
+Copy
+npm install express multer
+# Make sure ffmpeg is installed on your system
+Place the code in server.js (or similar) and run node server.js.
+js
+Copy
+const express = require('express');
+const multer = require('multer');
+const { exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+
+const app = express();
+const upload = multer({ dest: 'uploads/' });
+
+// Serve your front-end (mini-stitcher.html) from a static folder
+app.use(express.static('public')); 
+// or if mini-stitcher.html is in root, use: app.use(express.static(__dirname));
+
+/**
+ * POST /stitch
+ * Expects exactly 2 video files in `req.files`.
+ * Stitches them together via FFmpeg, renames output to date_time_tool.mp4,
+ * then returns the stitched file as a download.
+ */
+app.post('/stitch', upload.array('videos', 2), (req, res) => {
+  if (!req.files || req.files.length < 2) {
+    return res.status(400).send('Please upload 2 video files.');
+  }
+
+  const file1 = req.files[0].path;
+  const file2 = req.files[1].path;
+
+  // Generate date/time-based filename
+  const dateTimeString = new Date()
+    .toISOString()
+    .replace(/[:.]/g, '-'); // Replace colons and dots for safe filename
+  const outputFile = `uploads/${dateTimeString}_tool.mp4`;
+
+  /**
+   * FFmpeg "concat" syntax for joining two files:
+   *   ffmpeg -i "concat:file1|file2" -c copy output.mp4
+   * Make sure both input files are in formats that allow direct stream copy.
+   * Otherwise, you may need to re-encode.
+   */
+  const ffmpegCmd = `ffmpeg -y -i "concat:${file1}|${file2}" -c copy "${outputFile}"`;
+
+  exec(ffmpegCmd, (error, stdout, stderr) => {
+    if (error) {
+      console.error('FFmpeg error:', error);
+      return res.status(500).send('Error stitching videos.');
+    }
+
+    // Send the stitched file as an attachment
+    res.download(outputFile, (downloadErr) => {
+      // Clean up uploaded and output files after download
+      fs.unlinkSync(file1);
+      fs.unlinkSync(file2);
+      fs.unlinkSync(outputFile);
+      if (downloadErr) {
+        console.error('Download error:', downloadErr);
+      }
+    });
+  });
+});
+
+app.listen(3000, () => {
+  console.log('Mini Stitcher server running on http://localhost:3000');
+});
+How it works (Back-End)
+Multer saves the two uploaded videos into the uploads/ folder.
+We build an FFmpeg command using the concat demuxer syntax to join the two files without re-encoding (-c copy).
+The output file is named with a date/time stamp plus _tool.mp4.
+We send that file back as a download (res.download).
+Once the download completes, we remove the temporary files.
