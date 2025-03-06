@@ -50,7 +50,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const dateTimeString = new Date()
         .toISOString()
         .replace(/[:.]/g, '-'); // Replace colons and dots for safe filename
-      const outputFile = path.join(uploadsDir, `${dateTimeString}_tool.mp4`);
+      const outputFile = path.join(uploadsDir, `${dateTimeString}_ministitcher.mp4`);
 
       // Create a temporary concat file
       const concatFilePath = path.join(uploadsDir, 'concat.txt');
