@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
@@ -6,12 +6,14 @@ import { exec } from "child_process";
 import path from "path";
 import fs from "fs";
 import { promisify } from "util";
-import { apiRequest } from "../client/src/lib/queryClient";
+
+// We won't need to extend the Express Request interface as multer already does this
+// The type definitions for multer provide the files property on Request objects
 
 // Setup file storage for uploaded videos
 const upload = multer({
   dest: 'uploads/',
-  fileFilter: (req, file, cb) => {
+  fileFilter: (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
     // Accept only video files
     if (file.mimetype.startsWith('video/')) {
       cb(null, true);
@@ -35,13 +37,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
 
   // Route to stitch two videos together
-  app.post('/api/stitch', upload.array('videos', 2), async (req, res) => {
+  app.post('/api/stitch', upload.array('videos', 2), async (req: Request, res: Response) => {
     try {
-      if (!req.files || !Array.isArray(req.files) || req.files.length !== 2) {
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length !== 2) {
         return res.status(400).json({ message: 'Please upload exactly 2 video files' });
       }
-
-      const files = req.files as Express.Multer.File[];
       const file1 = files[0].path;
       const file2 = files[1].path;
 
@@ -83,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Health check route
-  app.get('/api/health', (req, res) => {
+  app.get('/api/health', (req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });
   });
 
