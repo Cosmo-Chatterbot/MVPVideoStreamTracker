@@ -52,8 +52,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .replace(/[:.]/g, '-'); // Replace colons and dots for safe filename
       const outputFile = path.join(uploadsDir, `${dateTimeString}_tool.mp4`);
 
-      // Build FFmpeg command for joining videos
-      const ffmpegCmd = `ffmpeg -y -i "concat:${file1}|${file2}" -c copy "${outputFile}"`;
+      // Create a temporary concat file
+      const concatFilePath = path.join(uploadsDir, 'concat.txt');
+      fs.writeFileSync(concatFilePath, `file '${file1}'\nfile '${file2}'`);
+      
+      // Build FFmpeg command for joining videos using the concat demuxer
+      const ffmpegCmd = `ffmpeg -y -f concat -safe 0 -i "${concatFilePath}" -c copy "${outputFile}"`;
 
       // Execute FFmpeg command
       await execAsync(ffmpegCmd);
@@ -72,6 +76,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fs.unlinkSync(file1);
           fs.unlinkSync(file2);
           fs.unlinkSync(outputFile);
+          fs.unlinkSync(concatFilePath);
         } catch (err) {
           console.error('Error cleaning up files:', err);
         }
