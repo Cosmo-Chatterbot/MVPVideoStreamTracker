@@ -1,0 +1,170 @@
+import { useState } from "react";
+import UploadSection from "./UploadSection";
+import VideoPreviewSection from "./VideoPreviewSection";
+import ResultSection from "./ResultSection";
+import HelpSection from "./HelpSection";
+
+interface VideoStitcherProps {
+  username: string;
+}
+
+export default function VideoStitcher({ username }: VideoStitcherProps) {
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [outputFile, setOutputFile] = useState<{
+    name: string;
+    size: string;
+    url: string;
+  } | null>(null);
+
+  const handleFileUpload = (files: File[]) => {
+    // Limit to 2 files total
+    const availableSlots = 2 - uploadedFiles.length;
+    const filesToAdd = files.slice(0, availableSlots);
+    
+    if (filesToAdd.length > 0) {
+      setUploadedFiles([...uploadedFiles, ...filesToAdd]);
+    }
+  };
+
+  const handleRemoveVideo = (index: number) => {
+    const newFiles = [...uploadedFiles];
+    newFiles.splice(index, 1);
+    setUploadedFiles(newFiles);
+  };
+
+  const handleClearFiles = () => {
+    setUploadedFiles([]);
+  };
+
+  const handleReset = () => {
+    setUploadedFiles([]);
+    setIsProcessing(false);
+    setProgress(0);
+    setOutputFile(null);
+  };
+
+  const startStitchingProcess = async () => {
+    if (uploadedFiles.length !== 2) return;
+    
+    setIsProcessing(true);
+    setProgress(0);
+    
+    // Create form data for upload
+    const formData = new FormData();
+    uploadedFiles.forEach(file => formData.append('videos', file));
+    
+    // Fake progress updates
+    const progressInterval = setInterval(() => {
+      setProgress(prev => {
+        if (prev >= 90) {
+          clearInterval(progressInterval);
+          return 90;
+        }
+        return prev + 5;
+      });
+    }, 300);
+    
+    try {
+      // Upload to server for processing
+      const response = await fetch('/api/stitch', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!response.ok) {
+        throw new Error('Error stitching videos');
+      }
+      
+      // Complete the progress
+      clearInterval(progressInterval);
+      setProgress(100);
+      
+      // Get the result data
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      
+      // Get filename from Content-Disposition header if available
+      let filename = 'stitched_video.mp4';
+      const contentDisposition = response.headers.get('Content-Disposition');
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1];
+        }
+      }
+      
+      // Set output file information
+      setOutputFile({
+        name: filename,
+        size: `${(blob.size / (1024 * 1024)).toFixed(1)} MB`,
+        url
+      });
+      
+      // Reset state for new uploads
+      setUploadedFiles([]);
+      setIsProcessing(false);
+    } catch (error) {
+      console.error('Error:', error);
+      clearInterval(progressInterval);
+      setIsProcessing(false);
+      setProgress(0);
+      // You could add toast error notification here
+    }
+  };
+  
+  const handleDownload = () => {
+    if (!outputFile) return;
+    
+    const link = document.createElement('a');
+    link.href = outputFile.url;
+    link.download = outputFile.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto">
+      {/* Header */}
+      <div className="bg-card rounded-radius shadow-md p-6 mb-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-2">
+          <h1 className="text-2xl font-bold text-foreground mb-2 sm:mb-0">Video Stitcher</h1>
+          <div className="flex items-center">
+            <span className="bg-primary/10 text-primary-foreground px-3 py-1 rounded-full text-sm font-medium">
+              <i className="fas fa-user mr-2"></i>
+              {username}
+            </span>
+          </div>
+        </div>
+        <p className="text-muted-foreground">Join two videos into a single file with our easy-to-use stitching tool.</p>
+      </div>
+      
+      <UploadSection 
+        uploadedFiles={uploadedFiles}
+        onFileUpload={handleFileUpload}
+        onClearFiles={handleClearFiles}
+        onStitchVideos={startStitchingProcess}
+        isProcessing={isProcessing}
+      />
+      
+      <VideoPreviewSection 
+        uploadedFiles={uploadedFiles}
+        onRemoveVideo={handleRemoveVideo}
+        isProcessing={isProcessing}
+        progress={progress}
+      />
+      
+      {outputFile && (
+        <ResultSection 
+          outputFile={outputFile}
+          onDownload={handleDownload}
+          onCreateNew={handleReset}
+        />
+      )}
+      
+      <HelpSection />
+    </div>
+  );
+}
