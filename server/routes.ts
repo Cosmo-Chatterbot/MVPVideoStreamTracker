@@ -52,8 +52,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .replace(/[:.]/g, '-'); // Replace colons and dots for safe filename
       const outputFile = path.join(uploadsDir, `${dateTimeString}_ministitcher.mp4`);
 
-      // Let's use a simpler approach with the filter_complex
-      const ffmpegCmd = `ffmpeg -y -i "${file1}" -i "${file2}" -filter_complex "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[outv][outa]" -map "[outv]" -map "[outa]" "${outputFile}"`;
+      // Use scale filter to ensure videos have same dimensions before concatenation
+      const ffmpegCmd = `ffmpeg -y -i "${file1}" -i "${file2}" -filter_complex "[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2[v0];[1:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2[v1];[v0][0:a][v1][1:a]concat=n=2:v=1:a=1[outv][outa]" -map "[outv]" -map "[outa]" "${outputFile}"`;
 
       // Execute FFmpeg command
       console.log('Running FFmpeg command:', ffmpegCmd);
