@@ -30,26 +30,23 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
   const [selectedVideo, setSelectedVideo] = useState<string | undefined>(undefined);
 
   const handleFileUpload = (files: File[]) => {
-    // Limit to 2 files total
-    const availableSlots = 2 - uploadedFiles.length;
-    const filesToAdd = files.slice(0, availableSlots);
-
-    if (filesToAdd.length > 0) {
-      setUploadedFiles([...uploadedFiles, ...filesToAdd]);
-    }
+    // No limit on the number of files
+    setUploadedFiles([...uploadedFiles, ...files]);
   };
 
   const handleRemoveVideo = (index: number) => {
     if (index === -1) {
       // Special case: switch positions
-      if (uploadedFiles.length === 2) {
+      if (uploadedFiles.length >= 2) {
         // Swap the files
-        const newFiles = [uploadedFiles[1], uploadedFiles[0]];
+        const newFiles = [...uploadedFiles];
+        [newFiles[0], newFiles[1]] = [newFiles[1], newFiles[0]];
         setUploadedFiles(newFiles);
 
         // Swap the clip settings too if they exist
-        if (clipSettings.length === 2) {
-          const newClipSettings = [clipSettings[1], clipSettings[0]];
+        if (clipSettings.length >= 2) {
+          const newClipSettings = [...clipSettings];
+          [newClipSettings[0], newClipSettings[1]] = [newClipSettings[1], newClipSettings[0]];
           setClipSettings(newClipSettings);
         }
       }
@@ -89,7 +86,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
   };
 
   const startStitchingProcess = async () => {
-    if (uploadedFiles.length !== 2) return;
+    if (uploadedFiles.length === 0) return;
 
     setIsProcessing(true);
     setProgress(0);
@@ -99,7 +96,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     uploadedFiles.forEach((file, index) => formData.append('videos', file));
 
     // Add clip settings to the form data if available
-    if (clipSettings.length === 2) {
+    if (clipSettings.length > 0) {
       // Add settings for each clip as JSON
       formData.append('clipSettings', JSON.stringify(clipSettings));
     }
@@ -195,7 +192,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
             </span>
           </div>
         </div>
-        <p className="text-muted-foreground">Join two videos into a single file with our easy-to-use stitching tool.</p>
+        <p className="text-muted-foreground">Join videos into a single file with our easy-to-use stitching tool.</p>
       </div>
 
       {/* Theme Customizer */}

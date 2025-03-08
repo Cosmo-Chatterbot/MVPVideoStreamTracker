@@ -57,7 +57,7 @@ export default function UploadSection({
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6">
       <h2 className="text-xl font-semibold mb-4">Upload Videos</h2>
-      <p className="text-muted-foreground mb-4">Select exactly two video files to join them together.</p>
+      <p className="text-muted-foreground mb-4">Select two or more video files to join them together. Max file size: 500MB each.</p>
       
       {/* Dropzone */}
       <div 
@@ -86,7 +86,7 @@ export default function UploadSection({
       {/* Video Counter */}
       <div className="mb-4 flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          <span>{uploadedFiles.length}</span> of 2 videos selected
+          <span>{uploadedFiles.length}</span> videos selected
         </div>
         <button 
           className="text-sm text-primary hover:text-primary/80 font-medium"
