@@ -14,6 +14,7 @@ export interface VideoClipSettings {
   startTime: number;
   endTime: number;
   mirrored: boolean;
+  reversed: boolean;
 }
 
 export default function VideoStitcher({ username }: VideoStitcherProps) {

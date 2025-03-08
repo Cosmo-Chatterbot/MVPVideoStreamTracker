@@ -15,6 +15,7 @@ interface VideoClip {
   endTime: number;
   duration: number;
   mirrored: boolean;
+  reversed: boolean; // Added reversed property
 }
 
 export default function VideoPreviewSection({
@@ -58,7 +59,8 @@ export default function VideoPreviewSection({
       startTime: 0,
       endTime: 0, // Will be updated when video metadata loads
       duration: 0, // Will be updated when video metadata loads
-      mirrored: false
+      mirrored: false,
+      reversed: false // Added reversed property initialization
     }));
     setVideoClips(newClips);
 
@@ -105,7 +107,8 @@ export default function VideoPreviewSection({
       onClipSettingsChange(index, {
         startTime: clip.startTime,
         endTime: clip.endTime,
-        mirrored: clip.mirrored
+        mirrored: clip.mirrored,
+        reversed: clip.reversed // Added reversed property
       });
     }
   };
@@ -167,6 +170,19 @@ export default function VideoPreviewSection({
     });
   };
 
+  // Toggle reverse effect for video
+  const toggleReverse = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      const newClip = {
+        ...newClips[index],
+        reversed: !newClips[index].reversed
+      };
+      newClips[index] = newClip;
+      return newClips;
+    });
+  };
+
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6">
       <h2 className="text-xl font-semibold mb-4">Your Videos</h2>
@@ -210,19 +226,25 @@ export default function VideoPreviewSection({
                 </div>
                 <div className="flex space-x-2">
                   <button 
-                    className="text-primary hover:text-primary/80"
+                    className={`p-2 ${videoClips[index]?.mirrored ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
                     onClick={() => toggleMirror(index)}
                     title="Mirror video horizontally"
                   >
-                    <i className="fas fa-sync-alt"></i>
-                    <span className="sr-only">Mirror</span>
+                    <i className="fas fa-flip-horizontal"></i>
                   </button>
                   <button 
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => onRemoveVideo(index)}
+                    className={`p-2 ${videoClips[index]?.reversed ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
+                    onClick={() => toggleReverse(index)}
+                    title="Reverse video vertically"
                   >
-                    <i className="fas fa-times"></i>
-                    <span className="sr-only">Remove</span>
+                    <i className="fas fa-flip-vertical"></i>
+                  </button>
+                  <button 
+                    className="p-2 bg-destructive/20 hover:bg-destructive/40 rounded-full text-destructive"
+                    onClick={() => onRemoveVideo(index)}
+                    title="Remove video"
+                  >
+                    <i className="fas fa-trash-alt"></i>
                   </button>
                 </div>
               </div>
@@ -233,7 +255,7 @@ export default function VideoPreviewSection({
                   <video 
                     ref={el => videoRefs.current[index] = el}
                     src={videoUrls[index]}
-                    className={`w-full h-auto max-h-[200px] object-contain ${videoClips[index]?.mirrored ? 'scale-x-[-1]' : ''}`}
+                    className={`w-full h-auto max-h-[200px] object-contain ${videoClips[index]?.mirrored ? 'scale-x-[-1]' : ''} ${videoClips[index]?.reversed ? 'scale-y-[-1]' : ''}`}
                     controls
                     preload="metadata"
                     onLoadedMetadata={() => handleMetadataLoaded(index)}
