@@ -16,6 +16,8 @@ export interface VideoClipSettings {
   mirrored: boolean;
   reversed: boolean; // Vertical flip
   playReversed: boolean; // Play backwards in time
+  muted: boolean; // Mute audio in preview
+  noAudio: boolean; // Remove audio completely in final output
 }
 
 export default function VideoStitcher({ username }: VideoStitcherProps) {

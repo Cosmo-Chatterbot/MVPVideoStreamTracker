@@ -9,6 +9,8 @@ interface VideoClip {
   mirrored: boolean;
   reversed: boolean;
   playReversed: boolean; // Added playReversed property
+  muted: boolean; // Added muted property
+  noAudio: boolean; // Added noAudio property
 }
 
 interface VideoPreviewSectionProps {
@@ -62,7 +64,9 @@ export default function VideoPreviewSection({
       duration: 0, // Will be updated when video metadata loads
       mirrored: false,
       reversed: false,
-      playReversed: false // Added playReversed property initialization
+      playReversed: false, // Added playReversed property initialization
+      muted: false, // Added muted property initialization
+      noAudio: false // Added noAudio property initialization
     }));
     setVideoClips(newClips);
 
@@ -111,7 +115,9 @@ export default function VideoPreviewSection({
         endTime: clip.endTime,
         mirrored: clip.mirrored,
         reversed: clip.reversed,
-        playReversed: clip.playReversed // Added playReversed property
+        playReversed: clip.playReversed, // Added playReversed property
+        muted: clip.muted, // Added muted property
+        noAudio: clip.noAudio // Added noAudio property
       });
     }
   };
@@ -195,6 +201,49 @@ export default function VideoPreviewSection({
     });
   };
 
+  const toggleMute = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      newClips[index] = { ...newClips[index], muted: !newClips[index].muted };
+      return newClips;
+    });
+  };
+
+  const toggleRemoveAudio = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      newClips[index] = { ...newClips[index], noAudio: !newClips[index].noAudio };
+      return newClips;
+    });
+  };
+
+  const resetTrim = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      const video = videoRefs.current[index];
+      if (video) {
+        newClips[index] = { ...newClips[index], startTime: 0, endTime: video.duration };
+      }
+      return newClips;
+    });
+  };
+
+  const resetOrientation = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      newClips[index] = { ...newClips[index], mirrored: false, reversed: false };
+      return newClips;
+    });
+  };
+
+  const resetDirection = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      newClips[index] = { ...newClips[index], playReversed: false };
+      return newClips;
+    });
+  };
+
   return (
     <div className="bg-card rounded-radius shadow-md p-6 mb-6">
       <h2 className="text-xl font-semibold mb-4">Your Videos</h2>
@@ -238,14 +287,14 @@ export default function VideoPreviewSection({
                 </div>
                 <div className="flex space-x-2">
                   <button 
-                    className={`p-2 ${videoClips[index]?.mirrored ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
+                    className="p-2 bg-secondary/20 hover:bg-secondary/40 rounded-full text-muted-foreground"
                     onClick={() => toggleMirror(index)}
                     title="Mirror video horizontally"
                   >
                     <i className="fas fa-flip-horizontal"></i>
                   </button>
                   <button 
-                    className={`p-2 ${videoClips[index]?.reversed ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
+                    className="p-2 bg-secondary/20 hover:bg-secondary/40 rounded-full text-muted-foreground"
                     onClick={() => toggleReverse(index)}
                     title="Flip video vertically"
                   >
@@ -259,7 +308,7 @@ export default function VideoPreviewSection({
                     <i className="fas fa-trash-alt"></i>
                   </button>
                   <button
-                    className={`p-2 ${videoClips[index]?.playReversed ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
+                    className="p-2 bg-secondary/20 hover:bg-secondary/40 rounded-full text-muted-foreground"
                     onClick={() => togglePlayReversed(index)}
                     title="Play in reverse"
                   >
@@ -269,7 +318,7 @@ export default function VideoPreviewSection({
               </div>
 
               {/* Video preview */}
-              <div className="mt-3 rounded-radius overflow-hidden bg-black/5">
+              <div className="relative mb-4 rounded-radius overflow-hidden bg-black/5">
                 {videoUrls[index] && (
                   <video 
                     ref={el => videoRefs.current[index] = el}
@@ -278,47 +327,133 @@ export default function VideoPreviewSection({
                     controls
                     preload="metadata"
                     onLoadedMetadata={() => handleMetadataLoaded(index)}
+                    muted={videoClips[index]?.muted}
                   />
                 )}
               </div>
 
-              {/* Clipper sliders */}
+              {/* Editing Controls */}
               {videoClips[index]?.duration > 0 && (
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between text-sm text-muted-foreground">
-                    <span>Clip Selection</span>
-                    <span>
-                      {formatTime(videoClips[index].startTime)} - {formatTime(videoClips[index].endTime)} 
-                      (Duration: {formatTime(videoClips[index].endTime - videoClips[index].startTime)})
-                    </span>
+                <div className="space-y-4">
+                  {/* Trim controls */}
+                  <div className="p-3 bg-card/50 rounded-radius border border-border">
+                    <div className="flex justify-between items-center mb-2">
+                      <h3 className="text-sm font-medium flex items-center">
+                        <i className="fas fa-cut mr-2"></i> Trim Clip
+                      </h3>
+                      <button 
+                        onClick={() => resetTrim(index)}
+                        className="text-xs bg-secondary/20 hover:bg-secondary/40 px-2 py-1 rounded text-primary"
+                        title="Reset trim settings"
+                      >
+                        Reset Trim
+                      </button>
+                    </div>
+
+                    <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                      <span>Start Time: {formatTime(videoClips[index].startTime)}</span>
+                      <span>End Time: {formatTime(videoClips[index].endTime)}</span>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div>
+                        <label className="text-xs text-muted-foreground block mb-1">Start Point:</label>
+                        <input 
+                          type="range" 
+                          min="0" 
+                          max={videoClips[index].duration} 
+                          step="0.01"
+                          value={videoClips[index].startTime}
+                          onChange={(e) => handleStartTimeChange(index, parseFloat(e.target.value))}
+                          className="w-full"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground block mb-1">End Point:</label>
+                        <input 
+                          type="range" 
+                          min="0" 
+                          max={videoClips[index].duration} 
+                          step="0.01"
+                          value={videoClips[index].endTime}
+                          onChange={(e) => handleEndTimeChange(index, parseFloat(e.target.value))}
+                          className="w-full"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Start time slider */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-muted-foreground">Start Time</label>
-                    <input 
-                      type="range"
-                      min="0"
-                      max={videoClips[index].duration}
-                      step="0.1"
-                      value={videoClips[index].startTime}
-                      onChange={(e) => handleStartTimeChange(index, parseFloat(e.target.value))}
-                      className="w-full accent-primary"
-                    />
+                  {/* Audio controls */}
+                  <div className="p-3 bg-card/50 rounded-radius border border-border">
+                    <h3 className="text-sm font-medium flex items-center mb-2">
+                      <i className="fas fa-volume-up mr-2"></i> Audio Controls
+                    </h3>
+                    <div className="flex flex-wrap gap-2">
+                      <button 
+                        className={`px-3 py-1 text-sm rounded ${videoClips[index]?.muted ? 'bg-secondary text-secondary-foreground' : 'bg-secondary/20 hover:bg-secondary/40 text-foreground'}`}
+                        onClick={() => toggleMute(index)}
+                      >
+                        {videoClips[index]?.muted ? <><i className="fas fa-volume-mute mr-1"></i> Unmute</> : <><i className="fas fa-volume-mute mr-1"></i> Mute</>}
+                      </button>
+                      <button 
+                        className={`px-3 py-1 text-sm rounded ${videoClips[index]?.noAudio ? 'bg-secondary text-secondary-foreground' : 'bg-secondary/20 hover:bg-secondary/40 text-foreground'}`}
+                        onClick={() => toggleRemoveAudio(index)}
+                      >
+                        {videoClips[index]?.noAudio ? <><i className="fas fa-undo mr-1"></i> Restore Audio</> : <><i className="fas fa-times mr-1"></i> Remove Audio</>}
+                      </button>
+                    </div>
                   </div>
 
-                  {/* End time slider */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-muted-foreground">End Time</label>
-                    <input 
-                      type="range"
-                      min="0"
-                      max={videoClips[index].duration}
-                      step="0.1"
-                      value={videoClips[index].endTime}
-                      onChange={(e) => handleEndTimeChange(index, parseFloat(e.target.value))}
-                      className="w-full accent-primary"
-                    />
+                  {/* Mirror & Flip controls */}
+                  <div className="p-3 bg-card/50 rounded-radius border border-border">
+                    <div className="flex justify-between items-center mb-2">
+                      <h3 className="text-sm font-medium flex items-center">
+                        <i className="fas fa-arrows-alt mr-2"></i> Orientation
+                      </h3>
+                      <button 
+                        onClick={() => resetOrientation(index)}
+                        className="text-xs bg-secondary/20 hover:bg-secondary/40 px-2 py-1 rounded text-primary"
+                      >
+                        Reset Orientation
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button 
+                        className={`px-3 py-1 text-sm rounded flex items-center ${videoClips[index]?.mirrored ? 'bg-secondary text-secondary-foreground' : 'bg-secondary/20 hover:bg-secondary/40 text-foreground'}`}
+                        onClick={() => toggleMirror(index)}
+                      >
+                        <i className="fas fa-arrows-alt-h mr-1"></i> Mirror
+                      </button>
+                      <button 
+                        className={`px-3 py-1 text-sm rounded flex items-center ${videoClips[index]?.reversed ? 'bg-secondary text-secondary-foreground' : 'bg-secondary/20 hover:bg-secondary/40 text-foreground'}`}
+                        onClick={() => toggleReverse(index)}
+                      >
+                        <i className="fas fa-arrows-alt-v mr-1"></i> Flip
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Playback direction */}
+                  <div className="p-3 bg-card/50 rounded-radius border border-border">
+                    <div className="flex justify-between items-center mb-2">
+                      <h3 className="text-sm font-medium flex items-center">
+                        <i className="fas fa-backward mr-2"></i> Playback Direction
+                      </h3>
+                      <button 
+                        onClick={() => resetDirection(index)}
+                        className="text-xs bg-secondary/20 hover:bg-secondary/40 px-2 py-1 rounded text-primary"
+                      >
+                        Reset Direction
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button 
+                        className={`px-3 py-1 text-sm rounded flex items-center ${videoClips[index]?.playReversed ? 'bg-secondary text-secondary-foreground' : 'bg-secondary/20 hover:bg-secondary/40 text-foreground'}`}
+                        onClick={() => togglePlayReversed(index)}
+                      >
+                        {videoClips[index]?.playReversed ? <><i className="fas fa-play mr-1"></i> Normal</> : <><i className="fas fa-backward mr-1"></i> Reverse</>}
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
