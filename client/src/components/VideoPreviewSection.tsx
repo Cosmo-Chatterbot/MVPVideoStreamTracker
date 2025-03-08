@@ -2,20 +2,21 @@ import React, { useState, useEffect, useRef } from 'react';
 
 import { VideoClipSettings } from './VideoStitcher';
 
+interface VideoClip {
+  startTime: number;
+  endTime: number;
+  duration: number;
+  mirrored: boolean;
+  reversed: boolean;
+  playReversed: boolean; // Added playReversed property
+}
+
 interface VideoPreviewSectionProps {
   uploadedFiles: File[];
   onRemoveVideo: (index: number) => void;
   isProcessing: boolean;
   progress: number;
   onClipSettingsChange?: (index: number, settings: VideoClipSettings) => void;
-}
-
-interface VideoClip {
-  startTime: number;
-  endTime: number;
-  duration: number;
-  mirrored: boolean;
-  reversed: boolean; // Added reversed property
 }
 
 export default function VideoPreviewSection({
@@ -60,7 +61,8 @@ export default function VideoPreviewSection({
       endTime: 0, // Will be updated when video metadata loads
       duration: 0, // Will be updated when video metadata loads
       mirrored: false,
-      reversed: false // Added reversed property initialization
+      reversed: false,
+      playReversed: false // Added playReversed property initialization
     }));
     setVideoClips(newClips);
 
@@ -108,7 +110,8 @@ export default function VideoPreviewSection({
         startTime: clip.startTime,
         endTime: clip.endTime,
         mirrored: clip.mirrored,
-        reversed: clip.reversed // Added reversed property
+        reversed: clip.reversed,
+        playReversed: clip.playReversed // Added playReversed property
       });
     }
   };
@@ -156,29 +159,38 @@ export default function VideoPreviewSection({
     }
   };
 
-  // Toggle mirror effect for video
+  // Toggle mirroring effect for a clip (horizontal flip)
   const toggleMirror = (index: number) => {
     setVideoClips(clips => {
       const newClips = [...clips];
-      const newClip = {
+      newClips[index] = {
         ...newClips[index],
         mirrored: !newClips[index].mirrored
       };
-
-      newClips[index] = newClip;
       return newClips;
     });
   };
 
-  // Toggle reverse effect for video
+  // Toggle vertical flip effect for a clip
   const toggleReverse = (index: number) => {
     setVideoClips(clips => {
       const newClips = [...clips];
-      const newClip = {
+      newClips[index] = {
         ...newClips[index],
         reversed: !newClips[index].reversed
       };
-      newClips[index] = newClip;
+      return newClips;
+    });
+  };
+
+  // Toggle play in reverse time effect for a clip
+  const togglePlayReversed = (index: number) => {
+    setVideoClips(clips => {
+      const newClips = [...clips];
+      newClips[index] = {
+        ...newClips[index],
+        playReversed: !newClips[index].playReversed
+      };
       return newClips;
     });
   };
@@ -235,7 +247,7 @@ export default function VideoPreviewSection({
                   <button 
                     className={`p-2 ${videoClips[index]?.reversed ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
                     onClick={() => toggleReverse(index)}
-                    title="Reverse video vertically"
+                    title="Flip video vertically"
                   >
                     <i className="fas fa-flip-vertical"></i>
                   </button>
@@ -245,6 +257,13 @@ export default function VideoPreviewSection({
                     title="Remove video"
                   >
                     <i className="fas fa-trash-alt"></i>
+                  </button>
+                  <button
+                    className={`p-2 ${videoClips[index]?.playReversed ? 'bg-secondary/40' : 'bg-secondary/20'} hover:bg-secondary/40 rounded-full text-muted-foreground`}
+                    onClick={() => togglePlayReversed(index)}
+                    title="Play in reverse"
+                  >
+                    <i className="fas fa-backward"></i>
                   </button>
                 </div>
               </div>

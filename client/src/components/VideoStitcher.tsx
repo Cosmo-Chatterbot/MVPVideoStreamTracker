@@ -14,7 +14,8 @@ export interface VideoClipSettings {
   startTime: number;
   endTime: number;
   mirrored: boolean;
-  reversed: boolean;
+  reversed: boolean; // Vertical flip
+  playReversed: boolean; // Play backwards in time
 }
 
 export default function VideoStitcher({ username }: VideoStitcherProps) {
