@@ -4,23 +4,20 @@ import VideoPreviewSection from "./VideoPreviewSection";
 import ResultSection from "./ResultSection";
 import HelpSection from "./HelpSection";
 import ThemeCustomizer from "./ThemeCustomizer";
+import { useToast } from "@/hooks/use-toast";
 
-interface VideoStitcherProps {
-  username: string;
-}
-
-// Define the clip settings to be sent to the backend
 export interface VideoClipSettings {
   startTime: number;
   endTime: number;
   mirrored: boolean;
-  reversed: boolean; // Vertical flip
-  playReversed: boolean; // Play backwards in time
-  muted: boolean; // Mute audio in preview
-  noAudio: boolean; // Remove audio completely in final output
+  reversed: boolean;
+  playReversed: boolean;
+  muted: boolean;
+  noAudio: boolean;
 }
 
-export default function VideoStitcher({ username }: VideoStitcherProps) {
+export default function VideoStitcher() {
+  const { toast } = useToast();
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [clipSettings, setClipSettings] = useState<VideoClipSettings[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -31,39 +28,32 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     size: string;
     url: string;
   } | null>(null);
-  const [selectedVideo, setSelectedVideo] = useState<string | undefined>(undefined);
 
   const handleFileUpload = (files: File[]) => {
-    // No limit on the number of files
-    setUploadedFiles([...uploadedFiles, ...files]);
+    setUploadedFiles((prev) => [...prev, ...files]);
   };
 
   const handleRemoveVideo = (index: number) => {
     if (index === -1) {
-      // Special case: switch positions
       if (uploadedFiles.length >= 2) {
-        // Swap the files
         const newFiles = [...uploadedFiles];
         [newFiles[0], newFiles[1]] = [newFiles[1], newFiles[0]];
         setUploadedFiles(newFiles);
 
-        // Swap the clip settings too if they exist
-        if (clipSettings.length >= 2) {
-          const newClipSettings = [...clipSettings];
-          [newClipSettings[0], newClipSettings[1]] = [newClipSettings[1], newClipSettings[0]];
-          setClipSettings(newClipSettings);
+        const newSettings = [...clipSettings];
+        if (newSettings.length >= 2) {
+          [newSettings[0], newSettings[1]] = [newSettings[1], newSettings[0]];
+          setClipSettings(newSettings);
         }
       }
     } else {
-      // Regular remove functionality
       const newFiles = [...uploadedFiles];
       newFiles.splice(index, 1);
       setUploadedFiles(newFiles);
 
-      // Also update clip settings
-      const newClipSettings = [...clipSettings];
-      newClipSettings.splice(index, 1);
-      setClipSettings(newClipSettings);
+      const newSettings = [...clipSettings];
+      newSettings.splice(index, 1);
+      setClipSettings(newSettings);
     }
   };
 
@@ -80,94 +70,79 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
     setOutputFile(null);
   };
 
-  // Handle clip settings change from the VideoPreviewSection
   const handleClipSettingsChange = (index: number, settings: VideoClipSettings) => {
-    setClipSettings(prev => {
-      const newSettings = [...prev];
-      newSettings[index] = settings;
-      return newSettings;
+    setClipSettings((prev) => {
+      const next = [...prev];
+      next[index] = settings;
+      return next;
     });
   };
 
   const startStitchingProcess = async () => {
-    if (uploadedFiles.length === 0) return;
+    if (uploadedFiles.length < 2) return;
 
     setIsProcessing(true);
     setProgress(0);
 
-    // Create form data for upload
     const formData = new FormData();
-    uploadedFiles.forEach((file, index) => formData.append('videos', file));
-
-    // Add clip settings to the form data if available
+    uploadedFiles.forEach((file) => formData.append("videos", file));
     if (clipSettings.length > 0) {
-      // Add settings for each clip as JSON
-      formData.append('clipSettings', JSON.stringify(clipSettings));
+      formData.append("clipSettings", JSON.stringify(clipSettings));
     }
 
-    // Fake progress updates
     const progressInterval = setInterval(() => {
-      setProgress(prev => {
-        if (prev >= 90) {
-          clearInterval(progressInterval);
-          return 90;
-        }
+      setProgress((prev) => {
+        if (prev >= 90) { clearInterval(progressInterval); return 90; }
         return prev + 5;
       });
     }, 300);
 
     try {
-      // Upload to server for processing
-      const response = await fetch('/api/stitch', {
-        method: 'POST',
-        body: formData
-      });
+      const response = await fetch("/api/stitch", { method: "POST", body: formData });
+
+      clearInterval(progressInterval);
 
       if (!response.ok) {
-        throw new Error('Error stitching videos');
+        const err = await response.json().catch(() => ({ message: "Unknown error" }));
+        throw new Error(err.message || "Error stitching videos");
       }
 
-      // Complete the progress
-      clearInterval(progressInterval);
       setProgress(100);
 
-      // Get the result data
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
 
-      // Get filename from Content-Disposition header if available
-      let filename = 'stitched_video.mp4';
-      const contentDisposition = response.headers.get('Content-Disposition');
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
-        if (filenameMatch && filenameMatch[1]) {
-          filename = filenameMatch[1];
-        }
+      let filename = "stitched_video.mp4";
+      const cd = response.headers.get("Content-Disposition");
+      if (cd) {
+        const match = cd.match(/filename="?([^"]+)"?/);
+        if (match?.[1]) filename = match[1];
       }
 
-      // Set output file information
       setOutputFile({
         name: filename,
         size: `${(blob.size / (1024 * 1024)).toFixed(1)} MB`,
-        url
+        url,
       });
 
-      // Reset state for new uploads
       setUploadedFiles([]);
+      setClipSettings([]);
       setIsProcessing(false);
     } catch (error) {
-      console.error('Error:', error);
       clearInterval(progressInterval);
       setIsProcessing(false);
       setProgress(0);
-      // You could add toast error notification here
+      toast({
+        title: "Stitching failed",
+        description: error instanceof Error ? error.message : "An unexpected error occurred.",
+        variant: "destructive",
+      });
     }
   };
 
   const handleDownload = () => {
     if (!outputFile) return;
-
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = outputFile.url;
     link.download = outputFile.name;
     document.body.appendChild(link);
@@ -181,30 +156,22 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
       <div className="bg-card rounded-radius shadow-md p-6 mb-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-2">
           <h1 className="text-2xl font-bold text-foreground mb-2 sm:mb-0">Video Stitcher</h1>
-          <div className="flex items-center space-x-3">
-            <button 
-              onClick={() => setShowThemeCustomizer(!showThemeCustomizer)}
-              className="bg-secondary hover:bg-secondary/80 text-secondary-foreground px-3 py-1 rounded-full text-sm font-medium flex items-center"
-              title="Customize app theme"
-            >
-              <i className="fas fa-palette mr-2"></i>
-              Theme
-            </button>
-            <span className="bg-primary/10 text-primary-foreground px-3 py-1 rounded-full text-sm font-medium">
-              <i className="fas fa-user mr-2"></i>
-              {username}
-            </span>
-          </div>
+          <button
+            onClick={() => setShowThemeCustomizer((v) => !v)}
+            className="bg-secondary hover:bg-secondary/80 text-secondary-foreground px-3 py-1 rounded-full text-sm font-medium flex items-center gap-2"
+          >
+            <i className="fas fa-palette"></i>
+            Theme
+          </button>
         </div>
-        <p className="text-muted-foreground">Join videos into a single file with our easy-to-use stitching tool.</p>
+        <p className="text-muted-foreground">Join videos into a single file with trim, flip, and reverse controls.</p>
       </div>
 
-      {/* Theme Customizer */}
       {showThemeCustomizer && (
         <ThemeCustomizer onClose={() => setShowThemeCustomizer(false)} />
       )}
 
-      <UploadSection 
+      <UploadSection
         uploadedFiles={uploadedFiles}
         onFileUpload={handleFileUpload}
         onClearFiles={handleClearFiles}
@@ -212,7 +179,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
         isProcessing={isProcessing}
       />
 
-      <VideoPreviewSection 
+      <VideoPreviewSection
         uploadedFiles={uploadedFiles}
         onRemoveVideo={handleRemoveVideo}
         isProcessing={isProcessing}
@@ -221,7 +188,7 @@ export default function VideoStitcher({ username }: VideoStitcherProps) {
       />
 
       {outputFile && (
-        <ResultSection 
+        <ResultSection
           outputFile={outputFile}
           onDownload={handleDownload}
           onCreateNew={handleReset}

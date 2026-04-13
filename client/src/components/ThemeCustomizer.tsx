@@ -1,401 +1,228 @@
-
-import React, { useEffect, useState } from 'react';
-import { useColorMode, useThemeUI, Button, Box, Label, Input, Flex, Heading, Text, Slider } from 'theme-ui';
+import { useEffect, useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { X, Sun, Moon } from "lucide-react";
 
 interface ThemeCustomizerProps {
   onClose?: () => void;
 }
 
-// Helper function to convert HEX to HSL string (format: "H S% L%")
 const hexToHSL = (hex: string): string => {
-  hex = hex.replace('#', '');
+  hex = hex.replace("#", "");
   const r = parseInt(hex.substring(0, 2), 16) / 255;
   const g = parseInt(hex.substring(2, 4), 16) / 255;
   const b = parseInt(hex.substring(4, 6), 16) / 255;
   const cmin = Math.min(r, g, b);
   const cmax = Math.max(r, g, b);
   const delta = cmax - cmin;
-  
+
   let h = 0;
   if (delta !== 0) {
-    if (cmax === r) {
-      h = ((g - b) / delta) % 6;
-    } else if (cmax === g) {
-      h = (b - r) / delta + 2;
-    } else {
-      h = (r - g) / delta + 4;
-    }
+    if (cmax === r) h = ((g - b) / delta) % 6;
+    else if (cmax === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
   }
   h = Math.round(h * 60);
   if (h < 0) h += 360;
-  
+
   const l = (cmax + cmin) / 2;
   const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
-  
-  const sPercent = Math.round(s * 100);
-  const lPercent = Math.round(l * 100);
-  
-  return `${h} ${sPercent}% ${lPercent}%`;
+
+  return `${h} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 };
 
-const ThemeCustomizer: React.FC<ThemeCustomizerProps> = ({ onClose }) => {
-  const [colorMode, setColorMode] = useColorMode();
-  const { theme, setTheme } = useThemeUI();
-  const [primaryColor, setPrimaryColor] = useState('#738cff');
-  const [borderRadius, setBorderRadius] = useState<number>(0.65);
-  const [themeVariant, setThemeVariant] = useState<'vibrant' | 'professional' | 'tint'>('vibrant');
+const PRESET_COLORS = [
+  { hex: "#738cff", label: "Blue" },
+  { hex: "#ff5757", label: "Red" },
+  { hex: "#00c853", label: "Green" },
+  { hex: "#ffab40", label: "Orange" },
+  { hex: "#9c27b0", label: "Purple" },
+  { hex: "#00bcd4", label: "Teal" },
+];
 
-  // Load saved settings on mount
+type ThemeVariant = "vibrant" | "professional" | "tint";
+type ThemeMode = "light" | "dark";
+
+export default function ThemeCustomizer({ onClose }: ThemeCustomizerProps) {
+  const { toast } = useToast();
+  const [mode, setMode] = useState<ThemeMode>("light");
+  const [primaryColor, setPrimaryColor] = useState("#738cff");
+  const [borderRadius, setBorderRadius] = useState(0.65);
+  const [variant, setVariant] = useState<ThemeVariant>("vibrant");
+
   useEffect(() => {
-    const savedPrimary = localStorage.getItem('primaryColor');
-    const savedRadius = localStorage.getItem('borderRadius');
-    const savedVariant = localStorage.getItem('themeVariant') as 'vibrant' | 'professional' | 'tint' | null;
+    const savedMode = localStorage.getItem("themeMode") as ThemeMode | null;
+    const savedColor = localStorage.getItem("primaryColor");
+    const savedRadius = localStorage.getItem("borderRadius");
+    const savedVariant = localStorage.getItem("themeVariant") as ThemeVariant | null;
 
-    if (savedPrimary) setPrimaryColor(savedPrimary);
+    if (savedMode) setMode(savedMode);
+    if (savedColor) setPrimaryColor(savedColor);
     if (savedRadius) setBorderRadius(parseFloat(savedRadius));
-    if (savedVariant) setThemeVariant(savedVariant);
+    if (savedVariant) setVariant(savedVariant);
   }, []);
 
-  // Apply theme: update DOM CSS variables and save settings
-  const applyTheme = (
-    mode: 'light' | 'dark', 
-    primary: string,
-    radius: number,
-    variant: 'vibrant' | 'professional' | 'tint'
-  ) => {
-    // Set color mode
-    setColorMode(mode);
-    
-    // Update CSS variables
-    const primaryHSL = hexToHSL(primary);
-    document.documentElement.style.setProperty('--primary', `hsl(${primaryHSL})`);
-    document.documentElement.style.setProperty('--radius', `${radius}rem`);
+  const applyTheme = (m: ThemeMode, color: string, radius: number, v: ThemeVariant) => {
+    const hsl = hexToHSL(color);
+    document.documentElement.style.setProperty("--primary", hsl);
+    document.documentElement.style.setProperty("--radius", `${radius}rem`);
 
-    // Save settings to localStorage
-    localStorage.setItem('themeMode', mode);
-    localStorage.setItem('primaryColor', primary);
-    localStorage.setItem('borderRadius', radius.toString());
-    localStorage.setItem('themeVariant', variant);
+    if (m === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
 
-    // Log the theme config (this would normally be sent to an API or saved to a file)
-    const themeConfig = {
-      variant,
-      primary: `hsl(${primaryHSL})`,
-      appearance: mode,
-      radius,
-    };
-    console.log('Theme config to save:', themeConfig);
+    localStorage.setItem("themeMode", m);
+    localStorage.setItem("primaryColor", color);
+    localStorage.setItem("borderRadius", radius.toString());
+    localStorage.setItem("themeVariant", v);
   };
 
-  const handleApplyTheme = () => {
-    applyTheme(colorMode as 'light' | 'dark', primaryColor, borderRadius, themeVariant);
-    alert('Theme applied successfully!');
-    if (onClose) onClose();
+  const handleApply = () => {
+    applyTheme(mode, primaryColor, borderRadius, variant);
+    toast({ title: "Theme applied", description: "Your theme preferences have been saved." });
+    onClose?.();
   };
 
-  const handleResetTheme = () => {
-    localStorage.removeItem('themeMode');
-    localStorage.removeItem('primaryColor');
-    localStorage.removeItem('borderRadius');
-    localStorage.removeItem('themeVariant');
-
-    // Reset state to defaults
-    setColorMode('light');
-    setPrimaryColor('#738cff');
-    setBorderRadius(0.65);
-    setThemeVariant('vibrant');
-
-    // Apply default theme
-    applyTheme('light', '#738cff', 0.65, 'vibrant');
-    if (onClose) onClose();
+  const handleReset = () => {
+    const defaults = { mode: "light" as ThemeMode, color: "#738cff", radius: 0.65, variant: "vibrant" as ThemeVariant };
+    setMode(defaults.mode);
+    setPrimaryColor(defaults.color);
+    setBorderRadius(defaults.radius);
+    setVariant(defaults.variant);
+    applyTheme(defaults.mode, defaults.color, defaults.radius, defaults.variant);
+    localStorage.removeItem("themeMode");
+    localStorage.removeItem("primaryColor");
+    localStorage.removeItem("borderRadius");
+    localStorage.removeItem("themeVariant");
+    toast({ title: "Theme reset", description: "Default theme restored." });
+    onClose?.();
   };
 
   return (
-    <Box 
-      variant="cards.primary" 
-      sx={{ 
-        mb: 4,
-        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-      }}
-    >
-      <Flex sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Heading as="h2" sx={{ fontSize: 3 }}>Customize Your Theme</Heading>
+    <div className="bg-card rounded-radius shadow-md p-6 mb-6 border border-border">
+      <div className="flex justify-between items-center mb-5">
+        <h2 className="text-xl font-semibold">Customize Theme</h2>
         {onClose && (
-          <Button 
-            variant="text"
-            sx={{ color: 'muted', '&:hover': { color: 'text' } }}
-            onClick={onClose}
-          >
-            <i className="fas fa-times"></i>
-            <span className="sr-only">Close</span>
-          </Button>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors" aria-label="Close">
+            <X size={18} />
+          </button>
         )}
-      </Flex>
-      
-      <Box sx={{ mt: 4, mb: 4 }}>
-        {/* Appearance Toggle */}
-        <Box sx={{ mb: 4 }}>
-          <Label sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>Appearance:</Label>
-          <Flex sx={{ gap: 2 }}>
+      </div>
+
+      <div className="space-y-5">
+        {/* Appearance */}
+        <div>
+          <Label className="mb-2 block">Appearance</Label>
+          <div className="flex gap-2">
             <Button
-              onClick={() => setColorMode('light')}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                px: 3, 
-                py: 2,
-                bg: colorMode === 'light' ? 'primary' : 'muted',
-                color: colorMode === 'light' ? 'white' : 'text',
-              }}
+              variant={mode === "light" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setMode("light")}
+              className="flex items-center gap-2"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}>
-                <circle cx="12" cy="12" r="4"></circle>
-                <path d="M12 2v2"></path>
-                <path d="M12 20v2"></path>
-                <path d="M4.93 4.93l1.41 1.41"></path>
-                <path d="M17.66 17.66l1.41 1.41"></path>
-                <path d="M2 12h2"></path>
-                <path d="M20 12h2"></path>
-                <path d="M6.34 17.66l-1.41 1.41"></path>
-                <path d="M19.07 4.93l-1.41 1.41"></path>
-              </svg>
-              Light
+              <Sun size={14} /> Light
             </Button>
             <Button
-              onClick={() => setColorMode('dark')}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                px: 3, 
-                py: 2,
-                bg: colorMode === 'dark' ? 'primary' : 'muted',
-                color: colorMode === 'dark' ? 'white' : 'text',
-              }}
+              variant={mode === "dark" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setMode("dark")}
+              className="flex items-center gap-2"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '8px' }}>
-                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-              </svg>
-              Dark
+              <Moon size={14} /> Dark
             </Button>
-          </Flex>
-        </Box>
-        
-        {/* Style Variant */}
-        <Box sx={{ mb: 4 }}>
-          <Label sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>Style:</Label>
-          <Flex sx={{ gap: 2 }}>
-            <Button
-              onClick={() => setThemeVariant('vibrant')}
-              sx={{
-                px: 3, 
-                py: 2,
-                bg: themeVariant === 'vibrant' ? 'primary' : 'muted',
-                color: themeVariant === 'vibrant' ? 'white' : 'text',
-              }}
-            >
-              Vibrant
-            </Button>
-            <Button
-              onClick={() => setThemeVariant('professional')}
-              sx={{
-                px: 3, 
-                py: 2,
-                bg: themeVariant === 'professional' ? 'primary' : 'muted',
-                color: themeVariant === 'professional' ? 'white' : 'text',
-              }}
-            >
-              Professional
-            </Button>
-            <Button
-              onClick={() => setThemeVariant('tint')}
-              sx={{
-                px: 3, 
-                py: 2,
-                bg: themeVariant === 'tint' ? 'primary' : 'muted',
-                color: themeVariant === 'tint' ? 'white' : 'text',
-              }}
-            >
-              Tint
-            </Button>
-          </Flex>
-        </Box>
-        
-        {/* Primary Color Picker */}
-        <Box sx={{ mb: 4 }}>
-          <Label htmlFor="primaryColor" sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>
-            Primary Color:
-          </Label>
-          <Flex sx={{ alignItems: 'center' }}>
-            <Input 
-              type="color" 
-              id="primaryColor" 
+          </div>
+        </div>
+
+        {/* Style */}
+        <div>
+          <Label className="mb-2 block">Style</Label>
+          <div className="flex gap-2">
+            {(["vibrant", "professional", "tint"] as ThemeVariant[]).map((v) => (
+              <Button
+                key={v}
+                variant={variant === v ? "default" : "outline"}
+                size="sm"
+                onClick={() => setVariant(v)}
+                className="capitalize"
+              >
+                {v}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {/* Primary Color */}
+        <div>
+          <Label className="mb-2 block">Primary Color</Label>
+          <div className="flex items-center gap-3">
+            <input
+              type="color"
               value={primaryColor}
               onChange={(e) => setPrimaryColor(e.target.value)}
-              sx={{ 
-                width: '48px', 
-                height: '40px', 
-                p: 0,
-                cursor: 'pointer', 
-                border: '1px solid',
-                borderColor: 'border',
-              }}
+              className="w-10 h-10 rounded cursor-pointer border border-border bg-transparent p-0.5"
             />
-            <Text sx={{ ml: 2, fontSize: 1, color: 'muted' }}>{primaryColor}</Text>
-          </Flex>
-          <Flex sx={{ mt: 2, gap: 2 }}>
-            <Box 
-              as="button"
-              onClick={() => setPrimaryColor('#738cff')} 
-              sx={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                bg: '#738cff',
-                border: '1px solid',
-                borderColor: 'gray.300',
-                cursor: 'pointer',
-              }}
-              title="Blue"
-            />
-            <Box 
-              as="button"
-              onClick={() => setPrimaryColor('#ff5757')} 
-              sx={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                bg: '#ff5757',
-                border: '1px solid',
-                borderColor: 'gray.300',
-                cursor: 'pointer',
-              }}
-              title="Red"
-            />
-            <Box 
-              as="button"
-              onClick={() => setPrimaryColor('#00c853')} 
-              sx={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                bg: '#00c853',
-                border: '1px solid',
-                borderColor: 'gray.300',
-                cursor: 'pointer',
-              }}
-              title="Green"
-            />
-            <Box 
-              as="button"
-              onClick={() => setPrimaryColor('#ffab40')} 
-              sx={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                bg: '#ffab40',
-                border: '1px solid',
-                borderColor: 'gray.300',
-                cursor: 'pointer',
-              }}
-              title="Orange"
-            />
-            <Box 
-              as="button"
-              onClick={() => setPrimaryColor('#9c27b0')} 
-              sx={{
-                width: '24px',
-                height: '24px',
-                borderRadius: '50%',
-                bg: '#9c27b0',
-                border: '1px solid',
-                borderColor: 'gray.300',
-                cursor: 'pointer',
-              }}
-              title="Purple"
-            />
-          </Flex>
-        </Box>
-        
-        {/* Border Radius Slider */}
-        <Box sx={{ mb: 4 }}>
-          <Label htmlFor="borderRadius" sx={{ display: 'block', mb: 2, fontSize: 1, fontWeight: 'medium' }}>
-            Border Radius: {borderRadius.toFixed(2)}rem
-          </Label>
+            <span className="text-sm text-muted-foreground font-mono">{primaryColor}</span>
+          </div>
+          <div className="flex gap-2 mt-3">
+            {PRESET_COLORS.map(({ hex, label }) => (
+              <button
+                key={hex}
+                onClick={() => setPrimaryColor(hex)}
+                title={label}
+                className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 ${primaryColor === hex ? "border-foreground scale-110" : "border-transparent"}`}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Border Radius */}
+        <div>
+          <Label className="mb-2 block">Border Radius: {borderRadius.toFixed(2)}rem</Label>
           <Slider
-            id="borderRadius"
             min={0}
             max={2}
             step={0.05}
-            value={borderRadius}
-            onChange={(e) => setBorderRadius(parseFloat(e.target.value))}
-            sx={{ width: '100%' }}
+            value={[borderRadius]}
+            onValueChange={([v]) => setBorderRadius(v)}
+            className="w-full"
           />
-          <Flex sx={{ justifyContent: 'space-between', fontSize: 0, color: 'muted', mt: 1 }}>
-            <Text>Square</Text>
-            <Text>Rounded</Text>
-            <Text>Pill</Text>
-          </Flex>
-        </Box>
-        
-        {/* Preview Card */}
-        <Box sx={{ p: 3, border: '1px solid', borderColor: 'border', borderRadius: 'default', bg: 'background', mb: 4 }}>
-          <Text sx={{ fontSize: 1, fontWeight: 'medium', mb: 2 }}>Preview:</Text>
-          <Flex sx={{ gap: 3 }}>
-            <Box 
-              sx={{
-                p: 3,
-                bg: primaryColor,
-                color: '#ffffff',
-                borderRadius: `${borderRadius}rem`,
-              }}
+          <div className="flex justify-between text-xs text-muted-foreground mt-1">
+            <span>Square</span>
+            <span>Rounded</span>
+            <span>Pill</span>
+          </div>
+        </div>
+
+        {/* Preview */}
+        <div className="p-4 border border-border rounded-radius bg-background">
+          <p className="text-xs text-muted-foreground mb-3">Preview</p>
+          <div className="flex gap-3 flex-wrap">
+            <div
+              className="px-4 py-2 text-white text-sm font-medium"
+              style={{ backgroundColor: primaryColor, borderRadius: `${borderRadius}rem` }}
             >
               Primary Button
-            </Box>
-            <Box 
-              sx={{
-                p: 3,
-                bg: 'muted',
-                color: 'text',
-                borderRadius: `${borderRadius}rem`,
-              }}
+            </div>
+            <div
+              className="px-4 py-2 bg-secondary text-secondary-foreground text-sm font-medium"
+              style={{ borderRadius: `${borderRadius}rem` }}
             >
               Secondary
-            </Box>
-          </Flex>
-        </Box>
-        
-        {/* Action Buttons */}
-        <Flex sx={{ gap: 3, mt: 4 }}>
-          <Button 
-            onClick={handleApplyTheme}
-            sx={{
-              px: 3,
-              py: 2,
-              bg: 'primary',
-              color: 'white',
-              '&:hover': { bg: 'primaryHover' },
-              transition: 'background-color 0.2s',
-            }}
-          >
-            Apply Theme
-          </Button>
-          <Button 
-            onClick={handleResetTheme}
-            sx={{
-              px: 3,
-              py: 2,
-              bg: 'secondary',
-              color: 'white',
-              '&:hover': { bg: 'secondaryHover' },
-              transition: 'background-color 0.2s',
-            }}
-          >
-            Reset Theme
-          </Button>
-        </Flex>
-      </Box>
-    </Box>
-  );
-};
+            </div>
+          </div>
+        </div>
 
-export default ThemeCustomizer;
+        {/* Actions */}
+        <div className="flex gap-3 pt-2">
+          <Button onClick={handleApply} className="flex-1">Apply Theme</Button>
+          <Button variant="outline" onClick={handleReset}>Reset</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
